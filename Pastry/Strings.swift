@@ -55,12 +55,10 @@ enum Strings: String, CaseIterable {
     /// Xcode compiles it into. Internal so the tests can read the same table.
     static let table = "Localizable"
 
-    /// The bundle the catalog is compiled into.
-    ///
-    /// Found through a type in this target rather than as `Bundle.main`: under
-    /// `xcodebuild test` the test code is injected into the app, and resolving
-    /// by type keeps that from mattering.
-    static let bundle = Bundle(for: BundleMarker.self)
+    /// The bundle the catalog is compiled into: this module's own, which
+    /// under `xcodebuild test` is the app the test code is injected into
+    /// rather than the test bundle.
+    static let bundle = #bundle
 
     /// The text for the language the app is running in.
     ///
@@ -74,9 +72,10 @@ enum Strings: String, CaseIterable {
 
     /// The text for a number of things, in the plural form that number takes.
     ///
-    /// `localizedStringWithFormat` rather than `String(format:)`, because only
-    /// it resolves the plural variations the catalog compiles into a
-    /// `.stringsdict`; `String(format:)` would return the `%#@…@` scaffolding.
+    /// The same call as `text(_:)` — `localizedStringWithFormat` is defined as
+    /// `String(format:locale:arguments:)`, and both resolve the `%#@…@` a
+    /// plural compiles to. The label is the whole point: at the call site it
+    /// says a plural form is being chosen, not a number substituted.
     func text(count: Int) -> String {
         String.localizedStringWithFormat(text, count)
     }
@@ -86,6 +85,3 @@ enum Strings: String, CaseIterable {
         String(format: text, locale: .current, arguments: arguments)
     }
 }
-
-/// Only ever used as a `Bundle(for:)` argument — see `Strings.bundle`.
-private final class BundleMarker {}

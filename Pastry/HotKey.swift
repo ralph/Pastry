@@ -206,23 +206,41 @@ extension HotKeyCombination {
         return text + Self.keyName(for: keyCode)
     }
 
-    /// The keys that carry no character of their own and are named in words,
-    /// so their names differ by language.
-    private static let namedKeys: [Int: Strings] = [
-        kVK_Space: .keySpace, kVK_Return: .keyReturn, kVK_ANSI_KeypadEnter: .keyEnter,
-        kVK_Tab: .keyTab, kVK_Escape: .keyEscape, kVK_Home: .keyHome,
-        kVK_End: .keyEnd, kVK_PageUp: .keyPageUp, kVK_PageDown: .keyPageDown,
-    ]
+    /// How a key that carries no character of its own is named: in words,
+    /// which differ by language, or as a glyph that every language shares.
+    ///
+    /// Glyphs and function keys stay out of the catalog — there is nothing
+    /// for a translator to do with "F7", and an entry per function key would
+    /// be seventeen ways to get it wrong.
+    private enum KeyLabel {
+        case localized(Strings)
+        case glyph(String)
 
-    /// The keys written as a symbol or a number, which every language shares.
-    /// Kept out of the catalog: there is nothing for a translator to do with
-    /// "F7", and an entry per function key would be 17 ways to get it wrong.
-    private static let symbolKeys: [Int: String] = [
-        kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
-        kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
-        kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5",
-        kVK_F6: "F6", kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10",
-        kVK_F11: "F11", kVK_F12: "F12",
+        var text: String {
+            switch self {
+            case .localized(let string): string.text
+            case .glyph(let glyph): glyph
+            }
+        }
+    }
+
+    /// One table, not one per kind: whether a key's name is translated is
+    /// stated per key, rather than following from which dictionary literal a
+    /// contributor happened to drop it into, and the lookup has no order to
+    /// get wrong.
+    private static let keyNames: [Int: KeyLabel] = [
+        kVK_Space: .localized(.keySpace), kVK_Return: .localized(.keyReturn),
+        kVK_ANSI_KeypadEnter: .localized(.keyEnter), kVK_Tab: .localized(.keyTab),
+        kVK_Escape: .localized(.keyEscape), kVK_Home: .localized(.keyHome),
+        kVK_End: .localized(.keyEnd), kVK_PageUp: .localized(.keyPageUp),
+        kVK_PageDown: .localized(.keyPageDown),
+        kVK_Delete: .glyph("⌫"), kVK_ForwardDelete: .glyph("⌦"),
+        kVK_LeftArrow: .glyph("←"), kVK_RightArrow: .glyph("→"),
+        kVK_UpArrow: .glyph("↑"), kVK_DownArrow: .glyph("↓"),
+        kVK_F1: .glyph("F1"), kVK_F2: .glyph("F2"), kVK_F3: .glyph("F3"),
+        kVK_F4: .glyph("F4"), kVK_F5: .glyph("F5"), kVK_F6: .glyph("F6"),
+        kVK_F7: .glyph("F7"), kVK_F8: .glyph("F8"), kVK_F9: .glyph("F9"),
+        kVK_F10: .glyph("F10"), kVK_F11: .glyph("F11"), kVK_F12: .glyph("F12"),
     ]
 
     /// Names a key by asking the keyboard layout the user is actually using.
@@ -232,8 +250,7 @@ extension HotKeyCombination {
     /// wrongly for anyone not on ANSI. This asks what that position produces.
     @MainActor
     private static func keyName(for keyCode: UInt16) -> String {
-        if let named = namedKeys[Int(keyCode)] { return named.text }
-        if let symbol = symbolKeys[Int(keyCode)] { return symbol }
+        if let label = keyNames[Int(keyCode)] { return label.text }
         return translated(keyCode)?.uppercased() ?? Strings.keyUnknown.text(Int(keyCode))
     }
 

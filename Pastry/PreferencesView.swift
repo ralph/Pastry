@@ -25,18 +25,8 @@ struct GeneralSettingsView: View {
                 // Steppers rather than free text fields: the range is the
                 // whole of the validation, and a stepper cannot express a
                 // value outside it.
-                Stepper(value: $preferences.rememberCount, in: Preferences.countRange) {
-                    LabeledContent(
-                        Strings.settingsRememberLabel.text,
-                        value: Strings.settingsClippingsValue.text(count: preferences.rememberCount)
-                    )
-                }
-                Stepper(value: $preferences.displayCount, in: Preferences.countRange) {
-                    LabeledContent(
-                        Strings.settingsDisplayLabel.text,
-                        value: Strings.settingsClippingsValue.text(count: preferences.displayCount)
-                    )
-                }
+                countStepper(.settingsRememberLabel, $preferences.rememberCount)
+                countStepper(.settingsDisplayLabel, $preferences.displayCount)
             } footer: {
                 Text(Strings.settingsCountsFooter.text)
                     .font(.caption)
@@ -65,5 +55,17 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// A stepper over a count of clippings, with the count spelled out beside
+    /// it. The two rows differ only in their label and their binding, so they
+    /// are one function rather than two near-identical blocks.
+    private func countStepper(_ label: Strings, _ value: Binding<Int>) -> some View {
+        Stepper(value: value, in: Preferences.countRange) {
+            LabeledContent(
+                label.text,
+                value: Strings.settingsClippingsValue.text(count: value.wrappedValue)
+            )
+        }
     }
 }

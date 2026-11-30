@@ -4,30 +4,58 @@ import Testing
 
 @Suite("Strings")
 struct StringsTests {
-    /// The languages the app ships. Adding one here fails every test below
-    /// until the catalog has it, which is the point.
-    static let languages = ["en", "de"]
-
     // MARK: - The catalog as source
+
+    /// Read once for the whole suite. Swift Testing makes a fresh instance
+    /// per test case, and the parameterized test below has 35 of them, so a
+    /// stored property or a throwing initialiser would read the file 35 times
+    /// over. A `Result` rather than `try!` so a failure to read it is
+    /// reported as a test failure with its own error rather than a crash.
+    private static let loaded = Result { try loadCatalog() }
+
+    static func catalog() throws -> Catalog { try loaded.get() }
 
     /// Reads `Localizable.xcstrings` out of the repository.
     ///
     /// From source rather than from the built bundle, because compiling it
-    /// throws away everything worth asserting: which language a string came
-    /// from, whether its translation is finished, and that two languages were
-    /// ever meant to stay in step. Located relative to this file, since that
-    /// is the one path a test can always be sure of.
+    /// throws away everything worth asserting: whether a translation is
+    /// finished, its comment, and that the languages were ever meant to stay
+    /// in step.
+    ///
+    /// Anchored on the directory holding `Pastry.xcodeproj` rather than on a
+    /// count of levels above this file, so moving this file into a
+    /// subdirectory — free, under the project's synchronized folder groups —
+    /// does not turn into an unreadable path.
     static func loadCatalog() throws -> Catalog {
-        let url = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "Pastry/Localizable.xcstrings")
-        return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+        var directory = URL(filePath: #filePath).deletingLastPathComponent()
+        while directory.path != "/" {
+            let project = directory.appending(path: "Pastry.xcodeproj")
+            if FileManager.default.fileExists(atPath: project.path) {
+                let url = directory.appending(path: "Pastry/Localizable.xcstrings")
+                return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        throw CatalogNotFound()
+    }
+
+    struct CatalogNotFound: Error, CustomStringConvertible {
+        var description: String {
+            "no directory above \(#filePath) holds Pastry.xcodeproj"
+        }
     }
 
     struct Catalog: Decodable {
         let sourceLanguage: String
         let strings: [String: Entry]
+
+        /// The languages the catalog carries, derived rather than listed: a
+        /// hardcoded list would only ever prove the languages somebody
+        /// remembered to add to it, so a third language half-translated would
+        /// pass every test in this file.
+        var languages: Set<String> {
+            Set(strings.values.flatMap(\.localizations.keys))
+        }
 
         struct Entry: Decodable {
             let comment: String?
@@ -39,17 +67,22 @@ struct StringsTests {
             let variations: Variations?
 
             /// Every piece of text in this localization: the one string, or
-            /// one per plural form. Flattened so a test does not have to care
-            /// which shape an entry took.
+            /// one per variation. Recurses, so a plural nested inside a device
+            /// variation — which this catalog has none of yet — is collected
+            /// rather than read as no text at all.
             var units: [Unit] {
                 if let stringUnit { return [stringUnit] }
-                return (variations?.plural ?? [:]).values.map(\.stringUnit)
+                return (variations?.all ?? []).flatMap(\.units)
             }
         }
 
         struct Variations: Decodable {
-            let plural: [String: Plural]?
-            struct Plural: Decodable { let stringUnit: Unit }
+            let plural: [String: Localization]?
+            let device: [String: Localization]?
+
+            var all: [Localization] {
+                Array((plural ?? [:]).values) + Array((device ?? [:]).values)
+            }
         }
 
         struct Unit: Decodable {
@@ -58,9 +91,32 @@ struct StringsTests {
         }
     }
 
-    @Test("the catalog holds exactly the strings the code declares")
+    /// The languages the built app actually ships, which is the other half of
+    /// the pair `languagesAgree` holds together.
+    ///
+    /// If this disagrees with the catalog straight after a language was
+    /// *removed* from it, suspect the build before the code: an incremental
+    /// build leaves the dropped `.lproj` behind in the product, and a clean
+    /// one settles it.
+    static var shippedLanguages: Set<String> {
+        // Base is a storyboard-era placeholder, not a language.
+        Set(Strings.bundle.localizations).subtracting(["Base"])
+    }
+
+    @Test("the catalog and the built app ship the same languages")
+    func languagesAgree() throws {
+        let catalog = try Self.catalog()
+        #expect(catalog.languages == Self.shippedLanguages)
+        #expect(catalog.languages.contains(catalog.sourceLanguage))
+        // Guards against the derivation going empty and quietly making every
+        // sweep below vacuous, and against the localization being dropped.
+        #expect(catalog.languages.count > 1, "only \(catalog.languages) — the app is meant to be localized")
+    }
+
+    @Test("the catalog holds exactly the strings the code declares, in English")
     func catalogMatchesCode() throws {
-        let catalog = try Self.loadCatalog()
+        let catalog = try Self.catalog()
+        #expect(catalog.sourceLanguage == "en")
         let declared = Set(Strings.allCases.map(\.rawValue))
         let present = Set(catalog.strings.keys)
         #expect(
@@ -73,24 +129,19 @@ struct StringsTests {
         )
     }
 
-    @Test("English is the source language")
-    func sourceLanguage() throws {
-        #expect(try Self.loadCatalog().sourceLanguage == "en")
-    }
-
-    @Test("every string is finished in every language")
-    func everyStringTranslated() throws {
-        for (key, entry) in try Self.loadCatalog().strings {
-            for language in Self.languages {
-                guard let localization = entry.localizations[language] else {
-                    Issue.record("\(key) has no \(language)")
-                    continue
-                }
-                let units = localization.units
+    /// Only the state. Whether a string is *present* in a language is what
+    /// `resolvesInEveryLanguage` proves from the compiled bundle, and a
+    /// string left `needs_review` resolves perfectly well, so its state is
+    /// the one thing only the source can answer.
+    @Test("every translation is finished, not left needing review")
+    func everyTranslationFinished() throws {
+        let catalog = try Self.catalog()
+        for (key, entry) in catalog.strings {
+            for language in catalog.languages {
+                let units = entry.localizations[language]?.units ?? []
                 #expect(!units.isEmpty, "\(key) has no text in \(language)")
                 for unit in units {
                     #expect(unit.state == "translated", "\(key) in \(language): \(unit.state)")
-                    #expect(!unit.value.isEmpty, "\(key) in \(language) is empty")
                 }
             }
         }
@@ -98,7 +149,7 @@ struct StringsTests {
 
     @Test("every string is commented, so a translator knows where it lands")
     func everyStringCommented() throws {
-        for (key, entry) in try Self.loadCatalog().strings {
+        for (key, entry) in try Self.catalog().strings {
             #expect(entry.comment?.isEmpty == false, "\(key) has no comment")
         }
     }
@@ -108,32 +159,38 @@ struct StringsTests {
     /// no longer has a slot for.
     @Test("a translation keeps the placeholders of its source")
     func placeholdersSurviveTranslation() throws {
-        for (key, entry) in try Self.loadCatalog().strings {
-            guard let source = entry.localizations["en"] else { continue }
+        let catalog = try Self.catalog()
+        for (key, entry) in catalog.strings {
+            guard let source = entry.localizations[catalog.sourceLanguage] else { continue }
             let expected = Self.placeholders(in: source.units)
-            for language in Self.languages where language != "en" {
+            for language in catalog.languages where language != catalog.sourceLanguage {
                 guard let localization = entry.localizations[language] else { continue }
                 #expect(
                     Self.placeholders(in: localization.units) == expected,
-                    "\(key) in \(language) does not have the placeholders of its English source"
+                    "\(key) in \(language) does not have the placeholders of its \(catalog.sourceLanguage) source"
                 )
             }
         }
     }
+
+    /// Compiled once rather than per call: `placeholders(in:)` runs twice for
+    /// every string in the catalog.
+    private static let placeholderPattern = try! NSRegularExpression(
+        pattern: "%(?:\\d+\\$)?[-+ #0]*\\d*(?:\\.\\d+)?(?:hh|h|ll|l|q|z|t|j)?[@dDiuUxXoOfFeEgGaAcCsSp%]"
+    )
 
     /// The distinct `printf` specifiers across a set of units, as a sorted
     /// list. A set, not a sequence: a plural's forms repeat the same
     /// placeholder, and a translation may legitimately reorder positional
     /// ones.
     static func placeholders(in units: [Catalog.Unit]) -> [String] {
-        let pattern = "%(?:\\d+\\$)?[-+ #0]*\\d*(?:\\.\\d+)?(?:hh|h|ll|l|q|z|t|j)?[@dDiuUxXoOfFeEgGaAcCsSp%]"
-        let regex = try! NSRegularExpression(pattern: pattern)
         var found: Set<String> = []
         for unit in units {
             let text = unit.value
-            for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-                guard let range = Range(match.range, in: text) else { continue }
-                found.insert(String(text[range]))
+            let range = NSRange(text.startIndex..., in: text)
+            for match in placeholderPattern.matches(in: text, range: range) {
+                guard let matched = Range(match.range, in: text) else { continue }
+                found.insert(String(text[matched]))
             }
         }
         return found.sorted()
@@ -154,9 +211,14 @@ struct StringsTests {
         return try #require(Bundle(path: path))
     }
 
+    /// Driven off the built app's own languages rather than the catalog's, so
+    /// this half needs no source tree — and so it reads the file nothing more
+    /// than `languagesAgree` already requires.
     @Test("every string resolves in every language", arguments: Strings.allCases)
     func resolvesInEveryLanguage(string: Strings) throws {
-        for language in Self.languages {
+        let languages = Self.shippedLanguages
+        #expect(!languages.isEmpty, "the built app ships no localizations")
+        for language in languages {
             let resolved = try Self.bundle(for: language)
                 .localizedString(forKey: string.rawValue, value: nil, table: Strings.table)
             // A lookup that misses hands back the key, which is how an
@@ -189,12 +251,5 @@ struct StringsTests {
         #expect(text.contains("3"))
         #expect(text.contains("17"))
         #expect(!text.contains("%"))
-    }
-
-    @Test("a plain string comes back with nothing left to fill in")
-    func plainStringNeedsNoArguments() {
-        #expect(!Strings.menuClearAll.text.isEmpty)
-        #expect(!Strings.menuClearAll.text.contains("%"))
-        #expect(Strings.menuClearAll.text != Strings.menuClearAll.rawValue)
     }
 }
