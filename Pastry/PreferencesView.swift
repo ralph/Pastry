@@ -7,9 +7,9 @@ struct PreferencesView: View {
     var body: some View {
         TabView {
             GeneralSettingsView(preferences: preferences)
-                .tabItem { Label("General", systemImage: "gearshape") }
+                .tabItem { Label(Strings.settingsTabGeneral.text, systemImage: "gearshape") }
             HotKeysSettingsView(preferences: preferences)
-                .tabItem { Label("Hotkeys", systemImage: "keyboard") }
+                .tabItem { Label(Strings.settingsTabHotKeys.text, systemImage: "keyboard") }
         }
         .padding(20)
         .frame(width: 440)
@@ -26,29 +26,39 @@ struct GeneralSettingsView: View {
                 // whole of the validation, and a stepper cannot express a
                 // value outside it.
                 Stepper(value: $preferences.rememberCount, in: Preferences.countRange) {
-                    LabeledContent("Remember", value: "\(preferences.rememberCount) clippings")
+                    LabeledContent(
+                        Strings.settingsRememberLabel.text,
+                        value: Strings.settingsClippingsValue.text(count: preferences.rememberCount)
+                    )
                 }
                 Stepper(value: $preferences.displayCount, in: Preferences.countRange) {
-                    LabeledContent("Display in menu", value: "\(preferences.displayCount) clippings")
+                    LabeledContent(
+                        Strings.settingsDisplayLabel.text,
+                        value: Strings.settingsClippingsValue.text(count: preferences.displayCount)
+                    )
                 }
             } footer: {
-                Text("Lowering Remember discards the oldest clippings straight away.")
+                Text(Strings.settingsCountsFooter.text)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section {
-                Toggle("Launch Pastry at login", isOn: $preferences.launchAtLogin)
+                Toggle(Strings.settingsLaunchAtLogin.text, isOn: $preferences.launchAtLogin)
                 if preferences.loginItemNeedsApproval {
                     // macOS answers register() with "waiting for approval"
                     // rather than an error, and nothing happens at login
                     // until the user allows it — so say so rather than
                     // showing a toggle that looks done.
                     HStack(spacing: 8) {
-                        Text("Waiting for your approval in System Settings.")
+                        // Wraps rather than truncating: this sentence is
+                        // the longest in the window, and a translation of it
+                        // can be half again as wide as the English.
+                        Text(Strings.settingsLoginItemPending.text)
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Button("Open…") { preferences.openLoginItemSettings() }
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(Strings.settingsLoginItemOpen.text) { preferences.openLoginItemSettings() }
                             .buttonStyle(.link)
                     }
                 }

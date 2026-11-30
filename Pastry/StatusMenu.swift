@@ -179,12 +179,12 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     private func buildFixedItems() {
         menu.addItem(searchFieldItem)
         menu.addItem(.separator())
-        addItem("Clear All", action: #selector(clearAll), target: self)
-        addItem("Merge All", action: #selector(mergeAll), target: self)
+        addItem(Strings.menuClearAll.text, action: #selector(clearAll), target: self)
+        addItem(Strings.menuMergeAll.text, action: #selector(mergeAll), target: self)
         menu.addItem(.separator())
-        addItem("Settings…", action: #selector(preferences), keyEquivalent: ",", target: self)
-        addItem("About Pastry", action: #selector(about), target: self)
-        addItem("Quit Pastry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        addItem(Strings.menuSettings.text, action: #selector(preferences), keyEquivalent: ",", target: self)
+        addItem(Strings.menuAbout.text, action: #selector(about), target: self)
+        addItem(Strings.menuQuit.text, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     /// Replaces just the clip rows, which sit above the search field.
@@ -207,7 +207,9 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
             // do nothing: NSMenu.autoenablesItems is on, and it recomputes the
             // enabled state at display time.
             menu.insertItem(
-                withTitle: store.count == 0 ? "No clippings" : "No matches",
+                withTitle: store.count == 0
+                    ? Strings.menuEmptyNoClippings.text
+                    : Strings.menuEmptyNoMatches.text,
                 action: nil,
                 keyEquivalent: "",
                 at: 0

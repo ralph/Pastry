@@ -31,7 +31,7 @@ struct BezelView: View {
                         .resizable()
                         .frame(width: 18, height: 18)
                 }
-                Text(clip.appName ?? "Unknown app")
+                Text(clip.appName ?? Strings.bezelSourceUnknown.text)
                     .font(.headline)
                 Spacer()
                 Text(clip.date.formatted(date: .abbreviated, time: .shortened))
@@ -43,7 +43,7 @@ struct BezelView: View {
 
     private var text: some View {
         ScrollView {
-            Text(clip?.previewText ?? "Empty")
+            Text(clip?.previewText ?? Strings.bezelClipEmpty.text)
                 .font(.system(.body, design: .monospaced))
                 .foregroundStyle(clip == nil ? .secondary : .primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +54,7 @@ struct BezelView: View {
     @ViewBuilder
     private var footer: some View {
         if count > 0 {
-            Text("\(position + 1) of \(count)")
+            Text(Strings.bezelPosition.text(position + 1, count))
                 .font(.caption)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)

@@ -206,12 +206,19 @@ extension HotKeyCombination {
         return text + Self.keyName(for: keyCode)
     }
 
-    /// The keys that carry no character of their own.
-    private static let specialKeyNames: [Int: String] = [
-        kVK_Space: "Space", kVK_Return: "Return", kVK_ANSI_KeypadEnter: "Enter",
-        kVK_Tab: "Tab", kVK_Escape: "Escape", kVK_Delete: "⌫",
-        kVK_ForwardDelete: "⌦", kVK_Home: "Home", kVK_End: "End",
-        kVK_PageUp: "Page Up", kVK_PageDown: "Page Down",
+    /// The keys that carry no character of their own and are named in words,
+    /// so their names differ by language.
+    private static let namedKeys: [Int: Strings] = [
+        kVK_Space: .keySpace, kVK_Return: .keyReturn, kVK_ANSI_KeypadEnter: .keyEnter,
+        kVK_Tab: .keyTab, kVK_Escape: .keyEscape, kVK_Home: .keyHome,
+        kVK_End: .keyEnd, kVK_PageUp: .keyPageUp, kVK_PageDown: .keyPageDown,
+    ]
+
+    /// The keys written as a symbol or a number, which every language shares.
+    /// Kept out of the catalog: there is nothing for a translator to do with
+    /// "F7", and an entry per function key would be 17 ways to get it wrong.
+    private static let symbolKeys: [Int: String] = [
+        kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
         kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5",
         kVK_F6: "F6", kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10",
@@ -225,8 +232,9 @@ extension HotKeyCombination {
     /// wrongly for anyone not on ANSI. This asks what that position produces.
     @MainActor
     private static func keyName(for keyCode: UInt16) -> String {
-        if let special = specialKeyNames[Int(keyCode)] { return special }
-        return translated(keyCode)?.uppercased() ?? "Key \(keyCode)"
+        if let named = namedKeys[Int(keyCode)] { return named.text }
+        if let symbol = symbolKeys[Int(keyCode)] { return symbol }
+        return translated(keyCode)?.uppercased() ?? Strings.keyUnknown.text(Int(keyCode))
     }
 
     @MainActor

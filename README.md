@@ -43,12 +43,17 @@ The number keys work from the keypad too, as do Enter and forward delete.
 `~/Library/Application Support/Pastry/history.json`, in a directory only you
 can read.
 
+**Speaks English and German**, following whichever language macOS is set to.
+There is nothing to choose: a language setting inside one app is a setting in
+the wrong place.
+
 ## What it deliberately does not do
 
 The rewrite existed to make the app smaller, so these are absences on purpose,
 not gaps waiting to be filled: no iCloud or cross-device sync, no favourites,
 no appearance settings, no iOS app. Everything that was a preference in Flycut
-but had one sensible answer is now that answer.
+but had one sensible answer is now that answer. Nor a language picker — the
+app follows the system.
 
 ## Settings
 
@@ -113,6 +118,11 @@ first.
   the pasteboard, `StatusMenu` is the menu, `BezelController` and friends are
   the bezel, `Paster` sends the keystroke, `HistoryStore` and `DebouncedSaver`
   put it on disk.
+- `Pastry/Localizable.xcstrings` — every string the app shows, in English and
+  German, with a comment on each saying where it lands. `Strings` is the only
+  way to read it: one case per key, so a string in the catalog that no code
+  uses, or a key the code expects and the catalog has not got, fails the tests
+  instead of reaching a user as `settings.window.title`.
 - `PastryTests/` — the test suite.
 - `docs/` — the design record: the spec, which says what was decided and,
   more usefully, what turned out to be wrong, and one plan per feature.

@@ -68,7 +68,7 @@ struct StatusMenuTests {
     func emptyStatePlaceholder() {
         let (_, menu) = makeMenu()
         let first = menu.menu.items.first
-        #expect(first?.title == "No clippings")
+        #expect(first?.title == Strings.menuEmptyNoClippings.text)
         // A nil action is what makes it unclickable. isEnabled would be
         // recomputed by AppKit at display time, so asserting it proves nothing.
         #expect(first?.action == nil)
@@ -77,11 +77,11 @@ struct StatusMenuTests {
     @Test("offers Clear All, Merge All, Settings, About and Quit")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
-        #expect(menu.menu.item(withTitle: "Clear All") != nil)
-        #expect(menu.menu.item(withTitle: "Merge All") != nil)
-        #expect(menu.menu.item(withTitle: "Settings…") != nil)
-        #expect(menu.menu.item(withTitle: "About Pastry") != nil)
-        #expect(menu.menu.item(withTitle: "Quit Pastry") != nil)
+        #expect(menu.menu.item(withTitle: Strings.menuClearAll.text) != nil)
+        #expect(menu.menu.item(withTitle: Strings.menuMergeAll.text) != nil)
+        #expect(menu.menu.item(withTitle: Strings.menuSettings.text) != nil)
+        #expect(menu.menu.item(withTitle: Strings.menuAbout.text) != nil)
+        #expect(menu.menu.item(withTitle: Strings.menuQuit.text) != nil)
     }
 
     /// It used to be a fixed 240-wide island with the rows above it running
@@ -128,7 +128,7 @@ struct StatusMenuTests {
     @Test("Settings uses the standard shortcut and calls back")
     func settingsWiring() {
         let (_, menu) = makeMenu()
-        let item = menu.menu.item(withTitle: "Settings…")
+        let item = menu.menu.item(withTitle: Strings.menuSettings.text)
         #expect(item?.keyEquivalent == ",")
         #expect(item?.keyEquivalentModifierMask == .command)
 
@@ -153,7 +153,7 @@ struct StatusMenuTests {
     @Test("Quit terminates through the responder chain on Command-Q")
     func quitWiring() {
         let (_, menu) = makeMenu()
-        let quit = menu.menu.item(withTitle: "Quit Pastry")
+        let quit = menu.menu.item(withTitle: Strings.menuQuit.text)
         #expect(quit?.action == #selector(NSApplication.terminate(_:)))
         #expect(quit?.keyEquivalent == "q")
         // No target, so the action travels the responder chain to NSApp.
@@ -186,23 +186,23 @@ struct StatusMenuTests {
     @Test("Clear All empties the history and the rows")
     func clearAllEmptiesTheStore() {
         let (store, menu) = makeMenu(clips: ["a", "b"])
-        choose(menu.menu.item(withTitle: "Clear All")!)
+        choose(menu.menu.item(withTitle: Strings.menuClearAll.text)!)
         #expect(store.count == 0)
         refresh(menu)
-        #expect(menu.menu.items.first?.title == "No clippings")
+        #expect(menu.menu.items.first?.title == Strings.menuEmptyNoClippings.text)
     }
 
     @Test("Merge All joins the history into one clip on top")
     func mergeAllJoins() {
         let (store, menu) = makeMenu(clips: ["first", "second"])
-        choose(menu.menu.item(withTitle: "Merge All")!)
+        choose(menu.menu.item(withTitle: Strings.menuMergeAll.text)!)
         #expect(store.clips.first?.text == "first\nsecond")
     }
 
     @Test("the delegate callback picks up a clip captured while the menu was closed")
     func refreshPicksUpNewClips() {
         let (store, menu) = makeMenu()
-        #expect(menu.menu.items.first?.title == "No clippings")
+        #expect(menu.menu.items.first?.title == Strings.menuEmptyNoClippings.text)
 
         store.add(Clip.fixture("arrived while closed"))
         refresh(menu)
@@ -230,7 +230,7 @@ struct StatusMenuTests {
         let (_, menu) = makeMenu(clips: ["alpha"])
         type("zzz", into: menu)
         #expect(clipRows(menu).isEmpty)
-        #expect(menu.menu.items.first?.title == "No matches")
+        #expect(menu.menu.items.first?.title == Strings.menuEmptyNoMatches.text)
         #expect(menu.menu.items.first?.action == nil)
     }
 
@@ -253,7 +253,7 @@ struct StatusMenuTests {
     func emptyHistoryWordingWins() {
         let (_, menu) = makeMenu()
         type("anything", into: menu)
-        #expect(menu.menu.items.first?.title == "No clippings")
+        #expect(menu.menu.items.first?.title == Strings.menuEmptyNoClippings.text)
     }
 
     /// controlTextDidChange is shared across every control the object is a

@@ -75,7 +75,7 @@ struct PreferencesWindowControllerTests {
     func looksLikeAWindow() {
         let controller = makeController()
         controller.show()
-        #expect(controller.window?.title == "Pastry Settings")
+        #expect(controller.window?.title == Strings.settingsWindowTitle.text)
         #expect(controller.window?.styleMask.contains(.closable) == true)
         #expect(controller.window?.styleMask.contains(.titled) == true)
         controller.window?.close()

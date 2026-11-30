@@ -88,12 +88,25 @@ struct HotKeyCombinationTests {
         #expect(HotKeyCombination.commandShiftV.displayString == "⇧⌘V")
     }
 
-    @Test("names keys that have no character", arguments: [
-        (kVK_Space, "Space"), (kVK_Return, "Return"), (kVK_Escape, "Escape"),
-        (kVK_LeftArrow, "←"), (kVK_F1, "F1"), (kVK_Delete, "⌫"),
-        (kVK_PageUp, "Page Up"),
+    // Asserted against the catalog rather than against English wording: the
+    // suite runs in whatever language the machine is set to, and a literal
+    // "Space" here would fail on a German Mac for no good reason.
+    @Test("names keys whose names are words", arguments: [
+        (kVK_Space, Strings.keySpace), (kVK_Return, Strings.keyReturn),
+        (kVK_Escape, Strings.keyEscape), (kVK_PageUp, Strings.keyPageUp),
     ])
-    func specialKeyNames(keyCode: Int, name: String) {
+    func namedKeys(keyCode: Int, name: Strings) {
+        let combination = HotKeyCombination(
+            keyCode: UInt16(keyCode),
+            modifiers: [.command]
+        )
+        #expect(combination.displayString == "⌘" + name.text)
+    }
+
+    @Test("names keys that are written as a symbol", arguments: [
+        (kVK_LeftArrow, "←"), (kVK_F1, "F1"), (kVK_Delete, "⌫"),
+    ])
+    func symbolKeyNames(keyCode: Int, name: String) {
         let combination = HotKeyCombination(
             keyCode: UInt16(keyCode),
             modifiers: [.command]
