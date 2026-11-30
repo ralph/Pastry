@@ -157,18 +157,38 @@ struct StringsTests {
     /// A translation that drops a placeholder does not fail to build; it
     /// shows the wrong thing, or crashes `String(format:)` on the argument it
     /// no longer has a slot for.
-    @Test("a translation keeps the placeholders of its source")
+    ///
+    /// Every plural form is checked on its own against the source, rather
+    /// than all of them unioned into one set. Unioned, a German singular that
+    /// lost its `%lld` passed as long as the plural kept it — and nothing
+    /// else caught it, because the one test that formats a count formats it
+    /// in whichever language the suite is running, so on an English machine
+    /// the German singular was never looked at.
+    ///
+    /// Per form rather than form-for-form, because plural categories are not
+    /// the same in every language: Polish has four where English has two, and
+    /// each of the four has to carry the number.
+    @Test("every form of a translation keeps the placeholders of its source")
     func placeholdersSurviveTranslation() throws {
         let catalog = try Self.catalog()
         for (key, entry) in catalog.strings {
             guard let source = entry.localizations[catalog.sourceLanguage] else { continue }
             let expected = Self.placeholders(in: source.units)
+            // The source's own forms have to agree before they can be a yardstick.
+            for unit in source.units {
+                #expect(
+                    Self.placeholders(in: [unit]) == expected,
+                    "\(key) in \(catalog.sourceLanguage): its forms disagree on placeholders"
+                )
+            }
             for language in catalog.languages where language != catalog.sourceLanguage {
                 guard let localization = entry.localizations[language] else { continue }
-                #expect(
-                    Self.placeholders(in: localization.units) == expected,
-                    "\(key) in \(language) does not have the placeholders of its \(catalog.sourceLanguage) source"
-                )
+                for unit in localization.units {
+                    #expect(
+                        Self.placeholders(in: [unit]) == expected,
+                        "\(key) in \(language): \(unit.value.debugDescription) lacks the placeholders of its \(catalog.sourceLanguage) source"
+                    )
+                }
             }
         }
     }

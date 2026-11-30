@@ -566,13 +566,13 @@
       }
     },
     "settings.hotkeys.recording.placeholder" : {
-      "comment" : "Title of the hotkey recorder while it is listening for a keystroke.",
+      "comment" : "Title of the hotkey recorder while it is listening for a keystroke. It has to fit a 160pt NSButton: measure with NSButton.fittingSize, because a title that does not fit is silently truncated.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tastenkombination drücken…"
+            "value" : "Kürzel drücken…"
           }
         },
         "en" : {
