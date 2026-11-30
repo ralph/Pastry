@@ -13,7 +13,7 @@ struct HotKeysSettingsView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Summon the bezel") {
+                LabeledContent(Strings.settingsHotKeysRecorder.text) {
                     KeyRecorder(title: preferences.hotKey.displayString, onOutcome: handle)
                         .frame(width: 160, height: 24)
                 }
@@ -34,9 +34,9 @@ struct HotKeysSettingsView: View {
             // registration succeed while another application holds the same
             // combination — so this only ever means the registration itself
             // failed, and we cannot say why.
-            return "Pastry could not register that combination. Try a different one."
+            return Strings.settingsHotKeysUnavailable.text
         }
-        return "Hold the modifiers and tap the key to walk back through the history. Let go to paste."
+        return Strings.settingsHotKeysHint.text
     }
 
     private func handle(_ outcome: HotKeyRecordingOutcome) {
@@ -47,7 +47,7 @@ struct HotKeysSettingsView: View {
         case .cancelled:
             rejection = nil
         case .needsAModifier:
-            rejection = "A hotkey needs ⌘, ⌃ or ⌥ — without one it would fire as you type."
+            rejection = Strings.settingsHotKeysNeedsModifier.text
         }
     }
 }

@@ -105,7 +105,7 @@ final class KeyRecorderView: NSButton {
     }
 
     private func refreshTitle() {
-        title = isRecording ? "Press a combination…" : combinationTitle
+        title = isRecording ? Strings.settingsHotKeysRecording.text : combinationTitle
     }
 }
 

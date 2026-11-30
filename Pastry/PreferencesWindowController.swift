@@ -58,7 +58,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "Pastry Settings"
+        window.title = Strings.settingsWindowTitle.text
         window.delegate = self
         window.contentViewController = NSHostingController(
             rootView: PreferencesView(preferences: preferences)

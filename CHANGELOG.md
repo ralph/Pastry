@@ -3,6 +3,21 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## Unreleased
+
+German, and every string in one place.
+
+- Pastry speaks German as well as English, and follows the language macOS is
+  set to. There is nothing to choose in Settings.
+- Counts read properly in both languages: one clipping and 40 clippings, ein
+  Eintrag and 40 Einträge.
+- Every piece of text the app shows now comes from `Localizable.xcstrings`
+  instead of a literal in a view. The keys are technical — `menu.quit.label`,
+  `settings.window.title` — so rewording a sentence is not a rename, and the
+  tests fail if either language is missing a string or has lost a placeholder.
+
+Nothing about what Pastry does has changed.
+
 ## 0.1.1 — 2026-11-12
 
 An icon of its own, and a menu that lines up.
