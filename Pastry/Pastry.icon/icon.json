@@ -1,130 +1,48 @@
 {
-  "fill-specializations" : [
+  "fill-specializations": [
     {
-      "value" : {
-        "linear-gradient" : [
+      "value": {
+        "linear-gradient": [
           "srgb:1.00000,0.95294,0.93725,1.00000",
           "srgb:1.00000,0.78431,0.82353,1.00000"
         ]
       }
     },
     {
-      "appearance" : "dark",
-      "value" : {
-        "linear-gradient" : [
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
           "srgb:0.36863,0.19608,0.23137,1.00000",
           "srgb:0.16863,0.08235,0.10196,1.00000"
         ]
       }
     }
   ],
-  "groups" : [
+  "groups": [
     {
-      "layers" : [
+      "layers": [
         {
-          "glass" : true,
-          "image-name" : "cherry-shine.svg",
-          "name" : "cherry-shine"
-        },
-        {
-          "glass" : true,
-          "image-name" : "cherry.svg",
-          "name" : "cherry"
-        },
-        {
-          "glass" : true,
-          "image-name" : "cherry-stem.svg",
-          "name" : "cherry-stem"
+          "glass": false,
+          "image-name": "pastry.png",
+          "name": "pastry"
         }
       ],
-      "name" : "Cherry",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "name": "Pastry",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
       },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
-      }
-    },
-    {
-      "layers" : [
-        {
-          "glass" : true,
-          "image-name" : "swirl-0.svg",
-          "name" : "swirl-0"
-        },
-        {
-          "glass" : true,
-          "image-name" : "swirl-1.svg",
-          "name" : "swirl-1"
-        },
-        {
-          "glass" : true,
-          "image-name" : "swirl-2.svg",
-          "name" : "swirl-2"
-        }
-      ],
-      "name" : "Frosting",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.1
-      }
-    },
-    {
-      "layers" : [
-        {
-          "glass" : true,
-          "image-name" : "pleats.svg",
-          "name" : "pleats"
-        },
-        {
-          "glass" : true,
-          "image-name" : "case.svg",
-          "name" : "case"
-        }
-      ],
-      "name" : "Case",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.1
-      }
-    },
-    {
-      "layers" : [
-        {
-          "glass" : true,
-          "image-name" : "cake.svg",
-          "name" : "cake"
-        }
-      ],
-      "name" : "Cake",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }
