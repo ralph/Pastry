@@ -15,6 +15,7 @@ final class KeyRecorderView: NSButton {
     var onOutcome: ((HotKeyRecordingOutcome) -> Void)?
 
     private var monitor: Any?
+    private var closing: NSObjectProtocol?
 
     /// What to show when not recording.
     var combinationTitle = "" {
@@ -99,9 +100,37 @@ final class KeyRecorderView: NSButton {
     /// torn down from inside its own handler.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard window != nil else {
+        guard let host = window else {
             stopMonitoring()
             return
+        }
+        // A closing window keeps its views and its first responder, so none
+        // of the callbacks above fire and the recording would go on: a
+        // recording abandoned by closing the settings window went on
+        // listening through a monitor that is still installed, and took the
+        // next key pressed anywhere in Pastry — the bezel's own j or k — as
+        // the new hotkey, silently. Closing is leaving too.
+        if closing == nil {
+            closing = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification,
+                object: host,
+                // No queue, so this runs where the notification is posted —
+                // the main thread, inside `close()`, while the window still
+                // has a first responder to give up. An `OperationQueue.main`
+                // observer would be a turn of the run loop too late.
+                queue: nil
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    // Reached through `self`, not by capturing the window:
+                    // the notification centre holds this block, so a
+                    // captured window would be held by it too — and the
+                    // window owns the view that owns the registration.
+                    guard let self, let window = self.window,
+                          window.firstResponder === self
+                    else { return }
+                    window.makeFirstResponder(nil)
+                }
+            }
         }
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -121,6 +150,8 @@ final class KeyRecorderView: NSButton {
     private func stopMonitoring() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        if let closing { NotificationCenter.default.removeObserver(closing) }
+        closing = nil
     }
 
     private func refreshTitle() {

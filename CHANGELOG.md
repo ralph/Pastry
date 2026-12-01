@@ -19,6 +19,10 @@ German, and every string in one place.
   switching to the General tab took the control out of the window, which
   stopped it listening — but it came back still lit and still reading "Press
   a combination…", so it looked ready when it was not.
+- A hotkey recording abandoned by closing the Settings window now ends with
+  the window. It used to go on listening with nothing on screen, and the
+  next key pressed anywhere in Pastry — walking the bezel with `j`, say —
+  became the new hotkey without asking.
 
 Nothing else about what Pastry does has changed.
 

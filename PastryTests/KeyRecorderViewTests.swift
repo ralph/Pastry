@@ -102,6 +102,22 @@ struct KeyRecorderViewTests {
         #expect(recorder.state == .off)
     }
 
+    /// Closing the settings window is leaving it too, and it is the path no
+    /// view or responder callback reports: the window keeps its views and
+    /// its first responder. A recording abandoned by closing the window went
+    /// on listening through a monitor that was still installed, and took the
+    /// next key pressed anywhere in Pastry as the new hotkey, silently.
+    @Test("stops saying it is listening when the window closes")
+    func closingTheWindow() {
+        let (window, recorder) = makeRecorder()
+        window.makeFirstResponder(recorder)
+
+        window.close()
+
+        #expect(recorder.title == combinationTitle)
+        #expect(recorder.state == .off)
+    }
+
     /// The resignation on the way out is the recorder's own, not a reset of
     /// whatever the window happens to be focusing. A recorder that never
     /// took focus has to leave the window's first responder where it is —
