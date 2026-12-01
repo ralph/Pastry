@@ -118,6 +118,32 @@ struct KeyRecorderViewTests {
         #expect(recorder.state == .off)
     }
 
+    /// A recorder moved straight from one window to another never passes
+    /// through "no window", so a watch keyed to arriving nowhere would stay
+    /// on the window it left: closing that one would cancel a recording in
+    /// the new one, and closing the new one would not.
+    ///
+    /// Nothing in Pastry moves a recorder between windows. The test is here
+    /// because the alternative is code that is only right by coincidence.
+    @Test("takes its watch with it to another window")
+    func movingBetweenWindows() {
+        let (first, recorder) = makeRecorder()
+        // The second window's own recorder is incidental: the helper makes a
+        // window with one in it, and this test needs the window.
+        let (second, _) = makeRecorder()
+
+        second.contentView?.addSubview(recorder)
+        second.makeFirstResponder(recorder)
+        #expect(recorder.title == Strings.settingsHotKeysRecording.text)
+
+        first.close()
+        #expect(recorder.title == Strings.settingsHotKeysRecording.text)
+
+        second.close()
+        #expect(recorder.title == combinationTitle)
+        #expect(recorder.state == .off)
+    }
+
     /// The resignation on the way out is the recorder's own, not a reset of
     /// whatever the window happens to be focusing. A recorder that never
     /// took focus has to leave the window's first responder where it is —

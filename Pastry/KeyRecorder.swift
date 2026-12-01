@@ -78,13 +78,16 @@ final class KeyRecorderView: NSButton {
     /// window and is still that window's first responder, so the resignation
     /// AppKit omits can simply be made to happen — which keeps "recording
     /// ends" in `resignFirstResponder()`, the one place that owns it.
+    /// Leaving is the whole of it: a view moved straight from one window to
+    /// another never passes through "no window", so anything keyed to
+    /// arriving nowhere would keep watching the window it left.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
-        // Leaving this window, whether or not another one is waiting. Only
-        // this view's own turn as first responder is given up: anything else
-        // the window has focused is none of the recorder's business.
-        guard newWindow !== window, window?.firstResponder === self else { return }
-        window?.makeFirstResponder(nil)
+        guard newWindow !== window else { return }
+        // Only this view's own turn as first responder is given up: anything
+        // else the window has focused is none of the recorder's business.
+        if window?.firstResponder === self { window?.makeFirstResponder(nil) }
+        stopWatching()
     }
 
     /// Watches keys for as long as the recorder has a window.
@@ -100,39 +103,35 @@ final class KeyRecorderView: NSButton {
     /// torn down from inside its own handler.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard let host = window else {
-            stopMonitoring()
-            return
-        }
+        // Arriving is the whole of this one: `viewWillMove(toWindow:)` has
+        // already let go of whatever window the recorder came from.
+        guard let host = window, monitor == nil else { return }
         // A closing window keeps its views and its first responder, so none
         // of the callbacks above fire and the recording would go on: a
         // recording abandoned by closing the settings window went on
         // listening through a monitor that is still installed, and took the
         // next key pressed anywhere in Pastry — the bezel's own j or k — as
         // the new hotkey, silently. Closing is leaving too.
-        if closing == nil {
-            closing = NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification,
-                object: host,
-                // No queue, so this runs where the notification is posted —
-                // the main thread, inside `close()`, while the window still
-                // has a first responder to give up. An `OperationQueue.main`
-                // observer would be a turn of the run loop too late.
-                queue: nil
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    // Reached through `self`, not by capturing the window:
-                    // the notification centre holds this block, so a
-                    // captured window would be held by it too — and the
-                    // window owns the view that owns the registration.
-                    guard let self, let window = self.window,
-                          window.firstResponder === self
-                    else { return }
-                    window.makeFirstResponder(nil)
-                }
+        closing = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: host,
+            // No queue, so this runs where the notification is posted — the
+            // main thread, inside `close()`, while the window still has a
+            // first responder to give up. An `OperationQueue.main` observer
+            // would be a turn of the run loop too late.
+            queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // Reached through `self`, not by capturing the window: the
+                // notification centre holds this block, so a captured window
+                // would be held by it too — and the window owns the view
+                // that owns the registration.
+                guard let self, let window = self.window,
+                      window.firstResponder === self
+                else { return }
+                window.makeFirstResponder(nil)
             }
         }
-        guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, isRecording else { return event }
             let outcome = HotKeyRecording.outcome(
@@ -147,7 +146,9 @@ final class KeyRecorderView: NSButton {
         }
     }
 
-    private func stopMonitoring() {
+    /// Lets go of the window the recorder is leaving: both the key monitor
+    /// and the watch on that window closing.
+    private func stopWatching() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if let closing { NotificationCenter.default.removeObserver(closing) }
