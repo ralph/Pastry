@@ -15,8 +15,16 @@ German, and every string in one place.
   instead of a literal in a view. The keys are technical — `menu.quit.label`,
   `settings.window.title` — so rewording a sentence is not a rename, and the
   tests fail if either language is missing a string or has lost a placeholder.
+- The hotkey recorder no longer gets stuck. Starting a recording and then
+  switching to the General tab took the control out of the window, which
+  stopped it listening — but it came back still lit and still reading "Press
+  a combination…", so it looked ready when it was not.
+- A hotkey recording abandoned by closing the Settings window now ends with
+  the window. It used to go on listening with nothing on screen, and the
+  next key pressed anywhere in Pastry — walking the bezel with `j`, say —
+  became the new hotkey without asking.
 
-Nothing about what Pastry does has changed.
+Nothing else about what Pastry does has changed.
 
 ## 0.1.1 — 2026-11-12
 
