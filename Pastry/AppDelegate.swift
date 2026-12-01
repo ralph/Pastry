@@ -284,9 +284,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// The order it happens in, and why, is `ClipChoice.choose`.
     private func choose(_ clip: Clip) {
+        // Worked out here rather than inside the task, because `menuDidClose`
+        // clears `previousApp` and runs between the row being chosen and the
+        // task getting its turn.
+        //
+        // Two paths, one expression. From the menu, Pastry has been activated
+        // so it is frontmost itself, and `previousApp` — stashed by
+        // `menuWillOpen` — is the application the user came from. From the
+        // bezel there is no `previousApp`, because the bezel takes key status
+        // without activating Pastry, so the frontmost application is already
+        // the right answer.
+        let target = previousApp.map {
+            SourceApp(name: $0.localizedName, bundleURL: $0.bundleURL)
+        } ?? SystemFrontmostApp.current()
+
         Task { [weak self] in
             guard let self, let paster else { return }
-            let outcome = await ClipChoice.choose(clip, in: store, with: paster)
+            let outcome = await ClipChoice.choose(
+                clip, in: store, with: paster, into: target
+            )
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )

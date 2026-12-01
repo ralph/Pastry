@@ -52,11 +52,12 @@ enum ClipChoice {
     static func choose(
         _ clip: Clip,
         in store: ClipStore,
-        with paster: Paster
+        with paster: Paster,
+        into target: SourceApp? = nil
     ) async -> PasteOutcome {
         guard !paster.isPasting else { return .alreadyPasting }
         store.moveToTop(clip)
-        let outcome = await paster.paste(clip.text)
+        let outcome = await paster.paste(clip.text, into: target)
         store.moveToTop(clip)
         return outcome
     }

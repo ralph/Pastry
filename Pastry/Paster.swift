@@ -10,6 +10,10 @@ enum PasteOutcome: String, Equatable {
     case cancelled
     /// Another paste was still in flight; this one did nothing at all.
     case alreadyPasting
+    /// The user moved to a different application while the clip was being put
+    /// on the pasteboard, so the keystroke was withheld. The clip is on the
+    /// pasteboard and ⌘V by hand still pastes it.
+    case focusMoved
 }
 
 /// Puts a clip where the user is typing.
@@ -20,6 +24,7 @@ enum PasteOutcome: String, Equatable {
 @MainActor
 final class Paster {
     private let write: (String) async -> Void
+    private let frontmostApp: () -> SourceApp?
     private let yieldFocus: () -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
@@ -35,6 +40,7 @@ final class Paster {
 
     init(
         write: @escaping (String) async -> Void,
+        frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
         yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
@@ -42,6 +48,7 @@ final class Paster {
         delay: Duration = .milliseconds(200)
     ) {
         self.write = write
+        self.frontmostApp = frontmostApp
         self.yieldFocus = yieldFocus
         self.sendPaste = sendPaste
         self.isTrusted = isTrusted
@@ -49,8 +56,19 @@ final class Paster {
         self.delay = delay
     }
 
+    /// Whether this is Pastry's own bundle. By URL where there is one: two
+    /// applications can share a localized name.
+    private func isPastry(_ app: SourceApp) -> Bool {
+        if let url = app.bundleURL { return url == Bundle.main.bundleURL }
+        return app.name == Bundle.main.infoDictionary?["CFBundleName"] as? String
+    }
+
+    /// - Parameter target: the application the clip is meant for, as it was
+    ///   when the user chose it. The keystroke is withheld if a third
+    ///   application is in front by the time it would be sent. Nil asks for
+    ///   no such check.
     @discardableResult
-    func paste(_ text: String) async -> PasteOutcome {
+    func paste(_ text: String, into target: SourceApp? = nil) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
@@ -94,6 +112,24 @@ final class Paster {
         // arriving in that gap cannot make it throw retroactively, so check
         // again rather than typing into whatever has focus now.
         if Task.isCancelled { return .cancelled }
+
+        // Putting the clip on the pasteboard can take seconds, because the
+        // write reads what is there first. A user who gives up waiting and
+        // switches applications would otherwise have the clip typed into
+        // whatever they switched to. The clip is on the pasteboard either
+        // way, so withholding the keystroke costs them a ⌘V, and sending it
+        // costs them text in the wrong document.
+        //
+        // Only a *third* application counts. Pastry itself does not:
+        // `NSWorkspace.frontmostApplication` lags an activation — the comment
+        // on `AppDelegate.menuWillOpen` records measuring exactly that — so
+        // seeing Pastry here means the handoff has not landed yet, not that
+        // the user went anywhere, and skipping on it would break every
+        // ordinary paste. Nor does the target, which is where the keystroke
+        // is meant to go.
+        if let target, let inFront = frontmostApp(), inFront != target, !isPastry(inFront) {
+            return .focusMoved
+        }
 
         return sendPaste() ? .pasted : .keystrokeFailed
     }

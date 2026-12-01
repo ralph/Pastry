@@ -150,4 +150,60 @@ struct PasterTests {
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
     }
+
+    /// Putting the clip on the pasteboard can take seconds, and a user who
+    /// gives up waiting and switches applications would otherwise have it
+    /// typed into whatever they switched to. The clip is on the pasteboard
+    /// either way, so this costs them a ⌘V rather than text in the wrong
+    /// document.
+    @Test("withholds the keystroke when a third application came forward")
+    func withholdsTheKeystrokeWhenFocusMoved() async {
+        let recorder = Paster.Recorder()
+        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
+        let paster = Paster.fixture(
+            recorder: recorder,
+            frontmostApp: { SourceApp(name: "Mail", bundleURL: URL(string: "file:///Mail.app")) }
+        )
+
+        #expect(await paster.paste("hello", into: target) == .focusMoved)
+        #expect(!recorder.steps.contains("sendPaste"))
+        // The clip still reached the pasteboard, so ⌘V by hand works.
+        #expect(recorder.written == ["hello"])
+    }
+
+    @Test("sends the keystroke when the target is still in front")
+    func sendsTheKeystrokeToTheTarget() async {
+        let recorder = Paster.Recorder()
+        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
+        let paster = Paster.fixture(recorder: recorder, frontmostApp: { target })
+
+        #expect(await paster.paste("hello", into: target) == .pasted)
+    }
+
+    /// The one that matters for not breaking every ordinary paste.
+    /// `NSWorkspace.frontmostApplication` lags an activation — the comment on
+    /// `AppDelegate.menuWillOpen` records measuring exactly that — so seeing
+    /// Pastry in front means the handoff has not landed yet, not that the user
+    /// went anywhere.
+    @Test("sends the keystroke while Pastry itself is still reported in front")
+    func sendsTheKeystrokeWhenPastryIsInFront() async {
+        let recorder = Paster.Recorder()
+        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
+        let pastry = SourceApp(name: "Pastry", bundleURL: Bundle.main.bundleURL)
+        let paster = Paster.fixture(recorder: recorder, frontmostApp: { pastry })
+
+        #expect(await paster.paste("hello", into: target) == .pasted)
+    }
+
+    /// Nothing to compare against is not a reason to withhold anything.
+    @Test("checks nothing when no target was given")
+    func checksNothingWithoutATarget() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(
+            recorder: recorder,
+            frontmostApp: { SourceApp(name: "Mail", bundleURL: URL(string: "file:///Mail.app")) }
+        )
+
+        #expect(await paster.paste("hello") == .pasted)
+    }
 }

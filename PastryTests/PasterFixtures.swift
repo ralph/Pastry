@@ -34,6 +34,7 @@ extension Paster {
         recorder: Recorder,
         keystrokeSucceeds: Bool = true,
         delay: Duration = .zero,
+        frontmostApp: @escaping () -> SourceApp? = { nil },
         duringWrite: (@MainActor () async -> Void)? = nil
     ) -> Paster {
         recorder.duringWrite = duringWrite
@@ -45,6 +46,7 @@ extension Paster {
                 recorder.duringWrite = nil
                 await hook()
             },
+            frontmostApp: frontmostApp,
             yieldFocus: { recorder.steps.append("yieldFocus") },
             sendPaste: {
                 recorder.steps.append("sendPaste")
