@@ -3,7 +3,7 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
-## Unreleased
+## 0.1.2 — 2026-12-01
 
 German, and every string in one place.
 
