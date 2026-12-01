@@ -269,23 +269,24 @@ as it finishes processing. What it does need is Test Information: without it
 the Feedback button in the TestFlight app has nowhere to send, and external
 testing cannot start at all.
 
-**Being in the group was not enough**, which cost an hour of looking in the
-wrong places. The group says `hasAccessToAllBuilds: true`, the build said
-`internalBuildState: IN_BETA_TESTING`, the tester's address matched the
-account holder's exactly — and the app still did not appear, with
-`asc testflight testers builds list` returning nothing. Attaching the build
-to the tester directly is what made it show up, within seconds:
+**What it came down to was accepting the invitation.** The tester sat at
+`INVITED` with the app nowhere in TestFlight, although the group said
+`hasAccessToAllBuilds: true`, the build said `internalBuildState:
+IN_BETA_TESTING`, and the tester's address matched the account holder's
+exactly. Resending from the App Store Connect website and accepting that mail
+is what moved it: the record went `INVITED` to `INSTALLED` and the app
+appeared.
 
-```bash
-asc builds individual-testers add --build-id BUILD_ID --tester TESTER_ID
-```
+Two other things were tried within the same minute, so the ordering is not
+proof, but neither looks like the cause: `builds individual-testers add`,
+which pins one build to one tester outside the group, and cycling group
+membership with `testers remove-groups` then `add-groups`, which is the only
+resend the API offers. `builds add-groups` is refused outright for an
+internal group — "Builds cannot be assigned to this internal group" — because
+App Store Connect adds them automatically.
 
-Worth knowing what did *not* help first: resending the invitation by cycling
-group membership (`testers remove-groups` then `add-groups`), and
-`builds add-groups`, which App Store Connect refuses for an internal group —
-"Builds cannot be assigned to this internal group", because it adds them
-automatically. It evidently had not. The tester record stayed `INVITED`
-throughout and no email was needed in the end.
+So if TestFlight is empty, look at the tester's `state` first. Everything
+else here was already correct while nothing worked.
 
 Also checked and ruled out along the way, in case the next symptom differs:
 the build's minimum macOS against the Mac's version (TestFlight files a build
