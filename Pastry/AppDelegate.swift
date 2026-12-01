@@ -27,6 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var preferencesWindow: PreferencesWindowController?
     /// Whatever was active when the menu opened, so focus can go back to it.
     private var previousApp: NSRunningApplication?
+    /// The same thing as a process, for the paste to compare against, and
+    /// kept separately because `menuDidClose` clears `previousApp`.
+    ///
+    /// Deliberately not cleared: whether AppKit closes the menu before or
+    /// after it dispatches the row's action is not documented, and two
+    /// independent reports say the close comes first. Nothing here depends
+    /// on the answer — `menuWillOpen` sets this, and the menu's own callback
+    /// is what reads it.
+    private var appBeforeTheMenu: pid_t?
     /// True between cancelling the menu and the reopen we asked for.
     private var isReopeningMenu = false
 
@@ -99,7 +108,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.button?.title = "Pastry"
         }
         let statusMenu = StatusMenu(store: store, displayCount: displayCount) { [weak self] clip in
-            self?.choose(clip)
+            // From the menu, Pastry has been activated and is frontmost
+            // itself, so the application the user came from is the one
+            // `menuWillOpen` noted.
+            guard let self else { return }
+            choose(clip, into: appBeforeTheMenu)
         }
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
@@ -174,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         isReopeningMenu = true
         previousApp = NSWorkspace.shared.frontmostApplication
+        appBeforeTheMenu = previousApp?.processIdentifier
         // Activating would close the menu anyway, so close it deliberately.
         statusMenu?.menu.cancelTracking()
         // Must ignore other apps: the cooperative NSApp.activate() does not
@@ -227,7 +241,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bezel = BezelController(
             store: store,
             hotKey: combination,
-            paste: { [weak self] clip in self?.choose(clip) },
+            paste: { [weak self] clip in
+                // The bezel takes key status without activating Pastry, so
+                // the application in front is still the one the user came
+                // from and there is nothing to remember.
+                guard let self else { return }
+                choose(clip, into: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            },
             openPreferences: { [weak self] in self?.showPreferences() }
         )
         self.bezel = bezel
@@ -283,10 +303,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Pastes a chosen clip into the application the user came from.
     ///
     /// The order it happens in, and why, is `ClipChoice.choose`.
-    private func choose(_ clip: Clip) {
+    /// - Parameter target: the process the clip is meant for. Each path
+    ///   knows its own answer and says so, rather than this inferring one:
+    ///   inferring it meant reading `previousApp`, whose lifetime depends on
+    ///   an AppKit ordering nothing here should rest on.
+    private func choose(_ clip: Clip, into target: pid_t?) {
         Task { [weak self] in
             guard let self, let paster else { return }
-            let outcome = await ClipChoice.choose(clip, in: store, with: paster)
+            let outcome = await ClipChoice.choose(
+                clip, in: store, with: paster, into: target
+            )
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )

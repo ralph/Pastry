@@ -5,6 +5,11 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## Unreleased
 
+- A clipping is no longer pasted into the wrong application. Choosing one can
+  wait a moment while Pastry reads the clipboard first, and if you gave up
+  waiting and switched to something else, the keystroke landed there. It is
+  withheld now — the clipping is on the clipboard either way, so ⌘V puts it
+  where you meant it to go.
 - A clipboard read that never finishes can no longer stop pasting. Pastry
   reads the clipboard before writing to it, so a clipping copied a moment
   ago is kept rather than overwritten — but an application that never

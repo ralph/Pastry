@@ -10,6 +10,10 @@ enum PasteOutcome: String, Equatable {
     case cancelled
     /// Another paste was still in flight; this one did nothing at all.
     case alreadyPasting
+    /// The user moved to a different application while the clip was being put
+    /// on the pasteboard, so the keystroke was withheld. The clip is on the
+    /// pasteboard and ⌘V by hand still pastes it.
+    case focusMoved
 }
 
 /// Puts a clip where the user is typing.
@@ -20,6 +24,7 @@ enum PasteOutcome: String, Equatable {
 @MainActor
 final class Paster {
     private let write: (String) async -> Void
+    private let frontmostAppPID: () -> pid_t?
     private let yieldFocus: () -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
@@ -35,6 +40,9 @@ final class Paster {
 
     init(
         write: @escaping (String) async -> Void,
+        frontmostAppPID: @escaping () -> pid_t? = {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier
+        },
         yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
@@ -42,6 +50,7 @@ final class Paster {
         delay: Duration = .milliseconds(200)
     ) {
         self.write = write
+        self.frontmostAppPID = frontmostAppPID
         self.yieldFocus = yieldFocus
         self.sendPaste = sendPaste
         self.isTrusted = isTrusted
@@ -49,8 +58,36 @@ final class Paster {
         self.delay = delay
     }
 
+    /// Whether somebody other than the user's own target is in front.
+    ///
+    /// By process, not by bundle: two instances of one bundle — two TextEdits
+    /// from `open -n` — share a name and a bundle URL, and moving between
+    /// them is still moving.
+    ///
+    /// Only a *third* process counts, and Pastry is not one in either
+    /// position. In front, because `NSWorkspace.frontmostApplication` lags an
+    /// activation — the comment on `AppDelegate.menuWillOpen` records
+    /// measuring exactly that — so seeing Pastry means the handoff has not
+    /// landed yet, not that the user went anywhere; withholding on it would
+    /// withhold every ordinary paste. As the target, because a clip chosen
+    /// while Pastry's own Settings window was in front has no other
+    /// application to compare against, and hiding Pastry hands focus to
+    /// whatever was behind it. Neither is the user going elsewhere.
+    ///
+    /// Nothing in front is not somebody else either, so it does not count.
+    private func hasFocusMoved(from target: pid_t?) -> Bool {
+        let ours = ProcessInfo.processInfo.processIdentifier
+        guard let target, target != ours else { return false }
+        guard let inFront = frontmostAppPID() else { return false }
+        return inFront != target && inFront != ours
+    }
+
+    /// - Parameter target: the process the clip is meant for, as it was when
+    ///   the user chose the clip. The keystroke is withheld if a third
+    ///   process is in front by the time it would be sent. Nil asks for no
+    ///   such check.
     @discardableResult
-    func paste(_ text: String) async -> PasteOutcome {
+    func paste(_ text: String, into target: pid_t? = nil) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
@@ -65,6 +102,15 @@ final class Paster {
         // The clip goes on the pasteboard either way: without permission the
         // user can still paste it by hand, which is far better than nothing.
         await write(text)
+
+        // Asked here as well as at the end, because the write is the long
+        // part and this is the earliest moment the answer is knowable. It
+        // also saves hiding Pastry and waiting out the focus settle for a
+        // keystroke that is not going to be sent — and before `yieldFocus()`
+        // Pastry has not touched focus at all, so on the bezel's path, where
+        // Pastry was never activated, a third process in front is an
+        // unambiguous answer rather than one read around a lag.
+        if hasFocusMoved(from: target) { return .focusMoved }
 
         guard isTrusted() else {
             if !hasAskedForPermission {
@@ -94,6 +140,15 @@ final class Paster {
         // arriving in that gap cannot make it throw retroactively, so check
         // again rather than typing into whatever has focus now.
         if Task.isCancelled { return .cancelled }
+
+        // Putting the clip on the pasteboard can take seconds, because the
+        // write reads what is there first. A user who gives up waiting and
+        // switches applications would otherwise have the clip typed into
+        // whatever they switched to. The clip is on the pasteboard either
+        // way, so withholding the keystroke costs them a ⌘V, and sending it
+        // costs them text in the wrong document.
+        //
+        if hasFocusMoved(from: target) { return .focusMoved }
 
         return sendPaste() ? .pasted : .keystrokeFailed
     }
