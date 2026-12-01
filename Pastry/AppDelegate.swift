@@ -15,7 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var store = ClipStore()
     private let history = HistoryStore()
     private var saver: DebouncedSaver?
-    private(set) var monitor: ClipboardMonitor?
+    /// Nothing reads this; it is here to own the monitor. The poll task holds
+    /// it weakly and gives up the loop the moment it is gone, so a strong
+    /// reference has to live somewhere. The paster's write closure captures
+    /// it too, which is a second owner rather than a reason to drop this one.
+    private var monitor: ClipboardMonitor?
     private(set) var paster: Paster?
     private var bezel: BezelController?
     private var hotKey: HotKey?
@@ -100,7 +104,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
-        statusMenu.onMerge = { [weak self] clip in self?.paster?.copy(clip.text) }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -137,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
-        paster = Paster(write: { text in monitor.write(text) })
+        paster = Paster(write: { text in await monitor.write(text) })
     }
 
     /// How long to let activation settle before putting the menu back up.
@@ -270,7 +273,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A paste in flight sends ⌘V to whatever window is key once the focus
         // handoff has settled. Showing the bezel now would make it that
         // window, so the keystroke would walk its history instead of pasting
-        // and the clip would go nowhere. The wait is 0.2 s.
+        // and the clip would go nowhere. Usually 0.2 s, the focus settle —
+        // longer when the write had a clipping to read off the pasteboard
+        // first.
         guard paster?.isPasting != true else { return }
         bezel?.hotKeyPressed()
     }

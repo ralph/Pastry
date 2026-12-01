@@ -143,14 +143,43 @@ final class ClipboardMonitor {
 
     /// Puts text on the pasteboard without recording it again.
     ///
-    /// One call rather than "write, then remember to suppress": the change
-    /// count comes back from the write itself, so a copy the user makes in
-    /// between cannot be swallowed, and no caller can forget the second step.
-    func write(_ text: String) {
+    /// Polls first, because the write destroys what it replaces. A change the
+    /// loop has not reached yet is on the pasteboard and this is the last
+    /// moment it can be read: moving the high-water mark past it instead
+    /// loses the clipping for good, the next poll seeing nothing new. The
+    /// window is normally one interval, and longer when a read is slow.
+    ///
+    /// It costs nothing when there is nothing to catch up on, which is almost
+    /// always: with the change count unmoved `poll()` returns on it without
+    /// reading. The other case makes the paste wait for that read, which is
+    /// the right way round.
+    ///
+    /// Twice, because one poll is not always a catch-up. A poll whose read
+    /// the pasteboard moved under discards it and leaves the change for the
+    /// next poll; a poll that found the count bumped but no text yet keeps it
+    /// for one more cycle. Both are right on the loop, where another cycle is
+    /// coming. Here there is none — the write is the end of this clipping —
+    /// so the second poll is that cycle. It also gives a producer that was
+    /// slow to supply its data a second chance to be read.
+    ///
+    /// When the first poll did catch up, the second costs one change-count
+    /// comparison and no read, which is the common case.
+    ///
+    /// Then one call rather than "write, then remember to suppress": the
+    /// change count comes back from the write itself, so a copy the user
+    /// makes between the two cannot be swallowed either, and no caller can
+    /// forget the second step.
+    func write(_ text: String) async {
+        await poll()
+        await poll()
         lastChangeCount = source.write(text)
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.
+    ///
+    /// Internal rather than private for the reason `StatusMenu.searchField`
+    /// is: the polling rules are tested by driving this directly. Inside the
+    /// app it is reached only by the loop and by `write(_:)`.
     func poll() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount

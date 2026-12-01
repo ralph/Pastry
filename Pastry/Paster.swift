@@ -19,21 +19,22 @@ enum PasteOutcome: String, Equatable {
 /// focus or event stream.
 @MainActor
 final class Paster {
-    private let write: (String) -> Void
+    private let write: (String) async -> Void
     private let yieldFocus: () -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
     private let requestTrust: () -> Void
     private let delay: Duration
     private var hasAskedForPermission = false
-    /// True from the moment focus is yielded until the keystroke has been
-    /// sent. Readable because the keystroke is synthesised into whatever
-    /// window is key, so anything that could take key status in the meantime
-    /// has to hold off until this is false.
+    /// True from the moment a paste starts until its keystroke has been
+    /// sent — the whole stretch in which the clip is on the pasteboard
+    /// waiting to be typed. Readable because the keystroke is synthesised
+    /// into whatever window is key, so anything that could take key status
+    /// in the meantime has to hold off until this is false.
     private(set) var isPasting = false
 
     init(
-        write: @escaping (String) -> Void,
+        write: @escaping (String) async -> Void,
         yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
@@ -48,16 +49,6 @@ final class Paster {
         self.delay = delay
     }
 
-    /// Puts text on the pasteboard without pasting it.
-    ///
-    /// The first half of `paste(_:)`, for the callers that want the text
-    /// available rather than typed somewhere — merging makes something to
-    /// paste, it does not paste it. Through the same `write`, so it reaches
-    /// the pasteboard the one way this app writes to it.
-    func copy(_ text: String) {
-        write(text)
-    }
-
     @discardableResult
     func paste(_ text: String) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
@@ -65,9 +56,15 @@ final class Paster {
         // and post the second's clip. Reachable once a hotkey can start one.
         guard !isPasting else { return .alreadyPasting }
 
+        // Claimed before the write rather than after it: the write suspends
+        // to read the pasteboard first, so a second paste arriving in that
+        // window would otherwise pass the guard above.
+        isPasting = true
+        defer { isPasting = false }
+
         // The clip goes on the pasteboard either way: without permission the
         // user can still paste it by hand, which is far better than nothing.
-        write(text)
+        await write(text)
 
         guard isTrusted() else {
             if !hasAskedForPermission {
@@ -76,9 +73,6 @@ final class Paster {
             }
             return .copiedWithoutPermission
         }
-
-        isPasting = true
-        defer { isPasting = false }
 
         // Returns the keyboard to the application the user came from. On the
         // status-menu path there is usually nothing to give back — the menu

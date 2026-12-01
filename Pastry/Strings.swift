@@ -32,7 +32,6 @@ enum Strings: String, CaseIterable {
     case menuClearAll = "menu.clearall.label"
     case menuEmptyNoClippings = "menu.empty.noclippings.label"
     case menuEmptyNoMatches = "menu.empty.nomatches.label"
-    case menuMergeAll = "menu.mergeall.label"
     case menuQuit = "menu.quit.label"
     case menuSettings = "menu.settings.label"
     case settingsClippingsValue = "settings.general.clippings.value"

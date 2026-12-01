@@ -44,7 +44,8 @@ final step deletes them; they also remain in git history permanently.
 - Menu-bar status item (fixed black scissors icon) listing recent clippings.
 - Selecting a menu item pastes it into the frontmost app.
 - Search field inside the status menu.
-- "Clear All" and "Merge All".
+- "Clear All" and "Merge All". *(Merge All was removed on 2026-12-01: it was
+  carried over without anyone wanting it, and went unused.)*
 - Global hotkey summoning a bezel overlay; cycling clippings by repeating the
   hotkey's key while modifiers are held; releasing the modifiers pastes.
 - Full bezel keyboard and mouse navigation (see §6.3).
@@ -125,7 +126,8 @@ The model. Owns an ordered array of `Clip`, newest first, and the current
   `rememberNum`.
 - `clip(at:)`, `count`, `clear()`, `remove(at:)`.
 - `merge()` — joins every clipping oldest-first with newline separators and adds
-  the result as a new clipping at the top.
+  the result as a new clipping at the top. *(Removed 2026-12-01 with Merge
+  All.)*
 - `search(_:limit:)` — case-insensitive substring filter returning clips with
   their original indices, so menu rows map back to real positions.
 - Stack-position movement: `moveOlder()`, `moveNewer()`, `moveOlderByTen()`,
@@ -195,7 +197,8 @@ code as the fallback; it is not implemented because no Pastry user is affected.
 menu keyboard navigation, type-select and dismissal for free.
 
 Contents, top to bottom: up to the display count in clipping rows (newest
-first), the search field, a separator, Clear All, Merge All, a separator,
+first), the search field, a separator, Clear All — and, until it was removed
+on 2026-12-01, Merge All — a separator,
 Settings… (⌘,), About Pastry, Quit. Named **Settings…**, not Preferences…,
 which is what macOS has called it since Ventura. Typing in the search field re-filters the rows live;
 ↑/↓ from the field move into the rows.
@@ -515,7 +518,7 @@ Swift Testing (Xcode 27's default) for everything that does not need a running
 app:
 
 - `ClipStore`: insertion order, deduplication moving a clip to the top, trimming
-  to the remember count, merge output ordering, search index mapping, every
+  to the remember count, search index mapping, every
   stack-movement method clamping at both ends, position clamping after the list
   shrinks.
 - `Clip`: display-text truncation, newline flattening, `Codable` round-trip.

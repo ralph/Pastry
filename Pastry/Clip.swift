@@ -27,28 +27,13 @@ struct Clip: Equatable, Codable, Sendable {
     let appBundleURL: URL?
     let date: Date
 
-    init(text: String, appName: String?, appBundleURL: URL?, date: Date) {
+    init(text: String, source: SourceApp?, date: Date) {
         self.text = text
-        self.appName = appName
-        self.appBundleURL = appBundleURL
+        self.appName = source?.name
+        self.appBundleURL = source?.bundleURL
         self.date = date
     }
 
-    init(text: String, source: SourceApp?, date: Date) {
-        self.init(
-            text: text,
-            appName: source?.name,
-            appBundleURL: source?.bundleURL,
-            date: date
-        )
-    }
-
-    /// A single-line, length-capped rendering for menu rows.
-    ///
-    /// Stops reading as soon as it has one character more than it can show, so
-    /// the cost is bounded by the display length rather than the clip size —
-    /// this runs once per visible row every time the menu opens, and a clip can
-    /// hold megabytes of pasted text.
     /// The clip as the bezel shows it: the real text, line breaks and all,
     /// but bounded.
     ///
@@ -60,6 +45,12 @@ struct Clip: Equatable, Codable, Sendable {
         return String(head) + "…"
     }
 
+    /// A single-line, length-capped rendering for menu rows.
+    ///
+    /// Stops reading as soon as it has one character more than it can show, so
+    /// the cost is bounded by the display length rather than the clip size —
+    /// this runs once per visible row every time the menu opens, and a clip can
+    /// hold megabytes of pasted text.
     var displayText: String {
         var collapsed = ""
         collapsed.reserveCapacity(Self.displayLength + 1)

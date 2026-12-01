@@ -227,7 +227,6 @@ struct ClipStoreTests {
         ("add", ClipStore.Urgency.routine),
         ("remove", .immediate),
         ("clear", .immediate),
-        ("merge", .routine),
         ("moveToTop", .routine),
         ("rememberCountLowered", .immediate),
         ("rememberCountRaised", .routine),
@@ -244,7 +243,6 @@ struct ClipStoreTests {
         case "add": store.add(Clip.fixture("another"))
         case "remove": store.remove(Clip.fixture("seed two"))
         case "clear": store.clear()
-        case "merge": store.merge()
         case "moveToTop": store.moveToTop(Clip.fixture("seed one"))
         // Lowering it throws clips away, which is a deletion and has to
         // reach the disk now. Raising it throws nothing away.
@@ -260,8 +258,7 @@ struct ClipStoreTests {
     /// schedule a whole-history write on, for instance, every pasteboard poll
     /// that turned out to hold nothing worth keeping.
     @Test("stays silent when a mutation changes nothing", arguments: [
-        "whitespace", "removeAbsent", "moveAbsent", "mergeSingle",
-        "sameRememberCount",
+        "whitespace", "removeAbsent", "moveAbsent", "sameRememberCount",
     ])
     func staysSilentWhenNothingChanges(mutation: String) {
         let store = ClipStore()
@@ -277,7 +274,6 @@ struct ClipStoreTests {
             store.rememberCount = unchanged
         case "removeAbsent": store.remove(Clip.fixture("never added"))
         case "moveAbsent": store.moveToTop(Clip.fixture("never added"))
-        case "mergeSingle": store.merge()
         default: Issue.record("unknown mutation \(mutation)")
         }
 
@@ -316,44 +312,5 @@ struct ClipStoreTests {
         store.add(Clip.fixture("a"))
         store.clear()
         #expect(store.count == 0)
-    }
-
-    @Test("merge joins every clip oldest first and puts the result on top")
-    func mergeJoinsOldestFirst() {
-        let store = ClipStore()
-        store.add(Clip.fixture("first"))
-        store.add(Clip.fixture("second"))
-        store.merge()
-        #expect(store.clips.first?.text == "first\nsecond")
-        #expect(store.count == 3)
-    }
-
-    @Test("merge does nothing to an empty history")
-    func mergeOnEmptyStore() {
-        let store = ClipStore()
-        store.merge()
-        #expect(store.count == 0)
-    }
-
-    /// Guarded explicitly: without it, dedup would replace the lone clip with
-    /// one attributed to Pastry and stamped now, losing the source app and
-    /// timestamp the bezel shows.
-    @Test("merging a single clip changes nothing, including its attribution")
-    func mergeOfSingleClipIsANoOp() {
-        let store = ClipStore()
-        store.add(Clip.fixture("alone", app: "Safari", at: 100))
-        store.merge()
-        #expect(store.clips.map(\.text) == ["alone"])
-        #expect(store.clips.first?.appName == "Safari")
-        #expect(store.clips.first?.date == Date(timeIntervalSince1970: 100))
-    }
-
-    @Test("the merged clip is attributed to Pastry")
-    func mergedClipAttribution() {
-        let store = ClipStore()
-        store.add(Clip.fixture("first"))
-        store.add(Clip.fixture("second"))
-        store.merge()
-        #expect(store.clips.first?.appName == "Pastry")
     }
 }
