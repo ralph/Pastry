@@ -391,14 +391,17 @@ That changes with the next version, which is an update and therefore has one.
 English:
 
 ```
+A new icon: a Danish pastry shaped like a clipboard, with a pair of scissors on the icing.
+
 Merge All is gone. It joined your whole history into one clipping. It came over from Flycut rather than being wanted, and went unused.
+
+The number keys are gone from the bezel too. They jumped to one of the first ten clippings, but you hold the hotkey's modifiers while you walk the bezel — so tapping 3, 4 or 5 asked macOS for a screenshot instead. The arrows, j and k, Home, End and the page keys reach every clipping.
 
 Two ways a clipping could go missing are fixed. Anything you copied in the moment before Pastry wrote to the clipboard was lost instead of kept. And pasting the oldest clipping from a full history dropped it from the list instead of moving it to the top.
 ```
 
-German is in [metadata-de.md](metadata-de.md). The version number is not
-decided here: this document has long assumed `0.2.0`, which a feature removal
-argues for, but `CHANGELOG.md` still calls it Unreleased.
+German is in [metadata-de.md](metadata-de.md). The version is `0.2.0`, cut in
+`CHANGELOG.md`.
 
 ## What `asc validate` still reports
 

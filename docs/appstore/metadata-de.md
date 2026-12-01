@@ -160,7 +160,11 @@ knowing about:
 For the version that drops Merge All. English is in `metadata.md`.
 
 ```
+Ein neues Symbol: ein Plunder in Form eines Klemmbretts, mit einer Schere auf der Glasur.
+
 „Alle zusammenführen“ ist weg. Es fügte den ganzen Verlauf zu einem Eintrag zusammen, kam aus Flycut, ohne dass es jemand wollte, und wurde nicht benutzt.
+
+Auch die Zifferntasten sind aus der Übersicht verschwunden. Sie sprangen zu einem der ersten zehn Einträge — aber beim Durchblättern hältst du die Sondertasten des Tastaturkürzels gedrückt, und so fragte eine 3, 4 oder 5 macOS nach einem Bildschirmfoto. Die Pfeiltasten, j und k, Pos1, Ende und die Bild-Tasten erreichen jeden Eintrag.
 
 Zwei Fehler, durch die ein Eintrag verloren gehen konnte, sind behoben. Was du kopiert hast, kurz bevor Pastry selbst in die Zwischenablage geschrieben hat, ging bisher verloren, statt behalten zu werden. Und wenn du bei vollem Verlauf den ältesten Eintrag eingefügt hast, verschwand er aus der Liste, statt nach oben zu wandern.
 ```

@@ -17,6 +17,9 @@ Two fewer ways to do things, and a paste that goes where you meant it.
   held — so tapping 3, 4 or 5 asked macOS for a screenshot instead, because
   the system's shortcut wins. The arrows, `j` and `k`, Home, End and the page
   keys reach every clipping without it.
+- **A new icon.** A Danish pastry shaped like a clipboard, with a pair of
+  scissors on the icing. The cupcake it replaces said nothing about what the
+  app does.
 - A clipping is no longer pasted into the wrong application. Choosing one can
   wait a moment while Pastry reads the clipboard first, and if you gave up
   waiting and switched to something else, the keystroke landed there. It is
