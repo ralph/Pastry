@@ -156,16 +156,16 @@ struct PasterTests {
     /// typed into whatever they switched to. The clip is on the pasteboard
     /// either way, so this costs them a ⌘V rather than text in the wrong
     /// document.
-    @Test("withholds the keystroke when a third application came forward")
+    ///
+    /// Processes rather than bundles throughout: two copies of one
+    /// application share a name and a bundle URL, and moving between them is
+    /// still moving.
+    @Test("withholds the keystroke when a third process came forward")
     func withholdsTheKeystrokeWhenFocusMoved() async {
         let recorder = Paster.Recorder()
-        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
-        let paster = Paster.fixture(
-            recorder: recorder,
-            frontmostApp: { SourceApp(name: "Mail", bundleURL: URL(string: "file:///Mail.app")) }
-        )
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 4242 })
 
-        #expect(await paster.paste("hello", into: target) == .focusMoved)
+        #expect(await paster.paste("hello", into: 1111) == .focusMoved)
         #expect(!recorder.steps.contains("sendPaste"))
         // The clip still reached the pasteboard, so ⌘V by hand works.
         #expect(recorder.written == ["hello"])
@@ -174,35 +174,43 @@ struct PasterTests {
     @Test("sends the keystroke when the target is still in front")
     func sendsTheKeystrokeToTheTarget() async {
         let recorder = Paster.Recorder()
-        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
-        let paster = Paster.fixture(recorder: recorder, frontmostApp: { target })
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 1111 })
 
-        #expect(await paster.paste("hello", into: target) == .pasted)
+        #expect(await paster.paste("hello", into: 1111) == .pasted)
     }
 
-    /// The one that matters for not breaking every ordinary paste.
+    /// The one that keeps this from breaking every ordinary paste.
     /// `NSWorkspace.frontmostApplication` lags an activation — the comment on
     /// `AppDelegate.menuWillOpen` records measuring exactly that — so seeing
-    /// Pastry in front means the handoff has not landed yet, not that the user
-    /// went anywhere.
+    /// Pastry in front means the handoff has not landed yet, not that the
+    /// user went anywhere.
     @Test("sends the keystroke while Pastry itself is still reported in front")
     func sendsTheKeystrokeWhenPastryIsInFront() async {
         let recorder = Paster.Recorder()
-        let target = SourceApp(name: "TextEdit", bundleURL: URL(string: "file:///TextEdit.app"))
-        let pastry = SourceApp(name: "Pastry", bundleURL: Bundle.main.bundleURL)
-        let paster = Paster.fixture(recorder: recorder, frontmostApp: { pastry })
+        let ours = ProcessInfo.processInfo.processIdentifier
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { ours })
 
-        #expect(await paster.paste("hello", into: target) == .pasted)
+        #expect(await paster.paste("hello", into: 1111) == .pasted)
+    }
+
+    /// A clip chosen while Pastry's own Settings window was in front has no
+    /// other application to compare against, and hiding Pastry hands focus to
+    /// whatever was behind it. Withholding on that would be withholding on
+    /// the user doing nothing wrong.
+    @Test("sends the keystroke when Pastry itself was the target")
+    func sendsTheKeystrokeWhenPastryWasTheTarget() async {
+        let recorder = Paster.Recorder()
+        let ours = ProcessInfo.processInfo.processIdentifier
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 4242 })
+
+        #expect(await paster.paste("hello", into: ours) == .pasted)
     }
 
     /// Nothing to compare against is not a reason to withhold anything.
     @Test("checks nothing when no target was given")
     func checksNothingWithoutATarget() async {
         let recorder = Paster.Recorder()
-        let paster = Paster.fixture(
-            recorder: recorder,
-            frontmostApp: { SourceApp(name: "Mail", bundleURL: URL(string: "file:///Mail.app")) }
-        )
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 4242 })
 
         #expect(await paster.paste("hello") == .pasted)
     }

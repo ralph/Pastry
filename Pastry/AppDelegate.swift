@@ -294,9 +294,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // bezel there is no `previousApp`, because the bezel takes key status
         // without activating Pastry, so the frontmost application is already
         // the right answer.
-        let target = previousApp.map {
-            SourceApp(name: $0.localizedName, bundleURL: $0.bundleURL)
-        } ?? SystemFrontmostApp.current()
+        // A process, not a bundle: two copies of one application share a
+        // name and a bundle URL.
+        let target = previousApp?.processIdentifier
+            ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
 
         Task { [weak self] in
             guard let self, let paster else { return }

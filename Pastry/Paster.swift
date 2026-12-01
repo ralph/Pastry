@@ -24,7 +24,7 @@ enum PasteOutcome: String, Equatable {
 @MainActor
 final class Paster {
     private let write: (String) async -> Void
-    private let frontmostApp: () -> SourceApp?
+    private let frontmostAppPID: () -> pid_t?
     private let yieldFocus: () -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
@@ -40,7 +40,9 @@ final class Paster {
 
     init(
         write: @escaping (String) async -> Void,
-        frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
+        frontmostAppPID: @escaping () -> pid_t? = {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier
+        },
         yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
@@ -48,7 +50,7 @@ final class Paster {
         delay: Duration = .milliseconds(200)
     ) {
         self.write = write
-        self.frontmostApp = frontmostApp
+        self.frontmostAppPID = frontmostAppPID
         self.yieldFocus = yieldFocus
         self.sendPaste = sendPaste
         self.isTrusted = isTrusted
@@ -56,19 +58,12 @@ final class Paster {
         self.delay = delay
     }
 
-    /// Whether this is Pastry's own bundle. By URL where there is one: two
-    /// applications can share a localized name.
-    private func isPastry(_ app: SourceApp) -> Bool {
-        if let url = app.bundleURL { return url == Bundle.main.bundleURL }
-        return app.name == Bundle.main.infoDictionary?["CFBundleName"] as? String
-    }
-
-    /// - Parameter target: the application the clip is meant for, as it was
-    ///   when the user chose it. The keystroke is withheld if a third
+    /// - Parameter target: the process the clip is meant for, as it was when
+    ///   the user chose the clip. The keystroke is withheld if a third
     ///   application is in front by the time it would be sent. Nil asks for
     ///   no such check.
     @discardableResult
-    func paste(_ text: String, into target: SourceApp? = nil) async -> PasteOutcome {
+    func paste(_ text: String, into target: pid_t? = nil) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
@@ -120,14 +115,22 @@ final class Paster {
         // way, so withholding the keystroke costs them a ⌘V, and sending it
         // costs them text in the wrong document.
         //
-        // Only a *third* application counts. Pastry itself does not:
+        // By process, not by bundle: two copies of one application share a
+        // name and a bundle URL, and moving between them is still moving.
+        //
+        // Only a *third* application counts, and Pastry is not one of them in
+        // either position. In front, because
         // `NSWorkspace.frontmostApplication` lags an activation — the comment
         // on `AppDelegate.menuWillOpen` records measuring exactly that — so
-        // seeing Pastry here means the handoff has not landed yet, not that
-        // the user went anywhere, and skipping on it would break every
-        // ordinary paste. Nor does the target, which is where the keystroke
-        // is meant to go.
-        if let target, let inFront = frontmostApp(), inFront != target, !isPastry(inFront) {
+        // seeing Pastry means the handoff has not landed yet, not that the
+        // user went anywhere; skipping on it would withhold every ordinary
+        // paste. As the target, because a clip chosen while Pastry's own
+        // Settings window was in front has no other application to compare
+        // against, and hiding Pastry hands focus to whatever is behind it.
+        // Neither is the user going somewhere else.
+        let ours = ProcessInfo.processInfo.processIdentifier
+        if let target, target != ours,
+           let inFront = frontmostAppPID(), inFront != target, inFront != ours {
             return .focusMoved
         }
 

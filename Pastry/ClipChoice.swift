@@ -53,7 +53,7 @@ enum ClipChoice {
         _ clip: Clip,
         in store: ClipStore,
         with paster: Paster,
-        into target: SourceApp? = nil
+        into target: pid_t? = nil
     ) async -> PasteOutcome {
         guard !paster.isPasting else { return .alreadyPasting }
         store.moveToTop(clip)
