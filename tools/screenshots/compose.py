@@ -31,10 +31,22 @@ from pathlib import Path
 # lengths are load-bearing: the first, third, fourth, fifth and ninth run past
 # the forty characters a row shows, so the shots demonstrate the ellipsis, and
 # exactly five of them contain "re", which is what the filtered shot types.
+# The bezel shows a clipping whole, so one of them has to be more than a line
+# or that shot is a mostly empty card. Collapsed to a single line for a menu
+# row it reads the same as the one-line version did, so shots 1 and 3 are
+# unchanged by it.
+PREVIEW_TEXT = """func previewText(for clip: Clip) -> String {
+    let head = text.prefix(previewLength)
+    guard head.endIndex < text.endIndex else {
+        return text
+    }
+    return String(head) + "\u2026"
+}"""
+
 DEMO_CLIPS = [
     ("https://developer.apple.com/design/human-interface-guidelines/menus", "Safari", 4),
     ("git rebase --interactive origin/main", "Terminal", 11),
-    ("func previewText(for clip: Clip) -> String", "Xcode", 23),
+    (PREVIEW_TEXT, "Xcode", 23),
     ("Rehearsal moved to Thursday, 19:00. Bring the score.", "Messages", 47),
     ("The signed copy is attached — let me know if anything reads wrong.", "Mail", 68),
     ("Table booked for four at eight.", "Notes", 95),
@@ -52,7 +64,7 @@ DEMO_CLIPS = [
 DEMO_CLIPS_DE = [
     ("https://developer.apple.com/design/human-interface-guidelines/menus", "Safari", 4),
     ("git rebase --interactive origin/main", "Terminal", 11),
-    ("func previewText(for clip: Clip) -> String", "Xcode", 23),
+    (PREVIEW_TEXT, "Xcode", 23),
     ("Probe ist auf Donnerstag verschoben, 19:00 Uhr.", "Messages", 47),
     ("Die unterschriebene Fassung hängt an, sag kurz Bescheid.", "Mail", 68),
     ("Tisch für zwei um acht gebucht.", "Notes", 95),
@@ -389,11 +401,17 @@ def cmd_compose(args):
         else:
             magick(args.reference, "-crop", f"{HEADLINE_COLS}x{FINAL[1]}+0+0",
                    "+repage", work / "left.png")
-        magick(args.reference, "-crop", f"{FINAL[0]}x{BAR_ROWS}+0+0", "+repage",
-               work / "top.png")
-        magick(work / "t.png",
-               work / "left.png", "-geometry", "+0+0", "-compose", "over", "-composite",
-               work / "top.png", "-geometry", "+0+0", "-compose", "over", "-composite",
+        layers = [work / "left.png", "-geometry", "+0+0", "-compose", "over", "-composite"]
+        # The menu bar strip, for a shot that has one. A full-width panel —
+        # shots 2 and 4, whose text is a band across the top — already covers
+        # those rows, and laying the strip over it would put a scissors in a
+        # picture that has no menu open.
+        if size(work / "left.png")[0] < FINAL[0]:
+            magick(args.reference, "-crop", f"{FINAL[0]}x{BAR_ROWS}+0+0", "+repage",
+                   work / "top.png")
+            layers += [work / "top.png", "-geometry", "+0+0",
+                       "-compose", "over", "-composite"]
+        magick(work / "t.png", *layers,
                # App Store Connect rejects an alpha channel outright, even when
                # every pixel in it is opaque, which a screencapture's always is.
                "-alpha", "remove", "-alpha", "off", "-strip", args.out)
