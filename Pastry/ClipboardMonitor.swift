@@ -23,6 +23,12 @@ final class ClipboardMonitor {
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
+    /// True from the start of a read until it has finished acting on what it
+    /// read, so a second caller knows to queue rather than join.
+    private var isReading = false
+    /// Set by that second caller. One flag rather than a count: the pasteboard
+    /// has one current value, so two queued passes would read it twice.
+    private var wantsAnotherRead = false
     private let screens: any ScreenSleep
     /// Whether the owner wants this monitor running, which is not the same as
     /// whether it is polling: the displays going to sleep pauses the loop
@@ -150,7 +156,32 @@ final class ClipboardMonitor {
         lastChangeCount = source.write(text)
     }
 
+    /// Reads the pasteboard, one read at a time.
+    ///
+    /// A second call that arrives while a read is in flight does not read
+    /// alongside it — it asks for another pass instead, which the call
+    /// already running performs once it is done. Overlapping reads would not
+    /// double-capture, because the guard below would throw the later one out;
+    /// that is exactly the problem, since the later one is the newer clip.
+    ///
+    /// They overlap when the displays sleep and wake around a slow read: the
+    /// pause cancels the loop's task but a read already in flight runs on,
+    /// and waking starts a fresh one at once. Both of those are deliberate,
+    /// so the reads have to be the thing that takes turns.
     func poll() async {
+        guard !isReading else {
+            wantsAnotherRead = true
+            return
+        }
+        isReading = true
+        defer { isReading = false }
+        repeat {
+            wantsAnotherRead = false
+            await readOnce()
+        } while wantsAnotherRead
+    }
+
+    private func readOnce() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount
         guard changeCount != seenBeforeReading else { return }
