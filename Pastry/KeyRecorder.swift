@@ -82,6 +82,13 @@ final class KeyRecorderView: NSButton {
         super.viewDidMoveToWindow()
         guard window != nil else {
             stopMonitoring()
+            // Leaving the window ends the recording, and nothing else says
+            // so: AppKit does not call `resignFirstResponder` on a view it
+            // pulls out of its window. Without this, switching to the other
+            // settings tab and back hands the same view straight back, lit
+            // and still reading "press a combination" while the monitor that
+            // would have heard one is gone.
+            isRecording = false
             return
         }
         guard monitor == nil else { return }
