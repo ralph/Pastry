@@ -76,9 +76,18 @@ final class Delegate: NSObject, NSApplicationDelegate {
         // The deadline, so that a script which fails to kill this — or never
         // reaches the line that would — cannot leave somebody staring at a
         // screen they cannot use.
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
-            NSApp.terminate(nil)
+        //
+        // On a thread of its own, and `exit` rather than `terminate`, because
+        // the main queue is the one thing that might be wedged: a deadline
+        // that needs the stuck thing to run is no deadline at all. Nothing
+        // here owns anything that needs unwinding — the window is the
+        // process.
+        let thread = Thread { [seconds] in
+            Thread.sleep(forTimeInterval: seconds)
+            exit(0)
         }
+        thread.qualityOfService = .userInitiated
+        thread.start()
     }
 }
 
