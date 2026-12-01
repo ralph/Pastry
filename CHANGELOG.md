@@ -28,6 +28,11 @@ German, and every string in one place.
   that runs for weeks that was every hour nobody was at the machine.
   The cost is that a clip copied while the screen is off is not kept —
   whatever is on the pasteboard when it comes back still is.
+- A clip copied while Pastry is part-way through reading an older one is no
+  longer confused with it. Reading the pasteboard takes a moment — seconds,
+  for a large clip arriving from another device — and a copy landing inside
+  that moment could be captured under the wrong identity, or lost. Such a
+  read is now discarded and the next one takes the new clip.
 
 Nothing else about what Pastry does has changed.
 

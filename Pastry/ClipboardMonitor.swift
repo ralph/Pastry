@@ -150,6 +150,7 @@ final class ClipboardMonitor {
         lastChangeCount = source.write(text)
     }
 
+    /// Reads the pasteboard, and captures what is on it if it is new.
     func poll() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount
@@ -163,11 +164,24 @@ final class ClipboardMonitor {
 
         let read = await source.string()
 
-        // Reading suspends, and write(_:) can land while it does — choosing a
-        // menu row does exactly that. Its change count is the current one now,
-        // so writing this poll's older count back would un-suppress the paste
-        // and capture Pastry's own clip on the next cycle.
+        // Reading suspends, and two things can happen while it does.
+        //
+        // One is `write(_:)` — choosing a menu row does exactly that. Its
+        // change count is the current one now, so writing this poll's older
+        // count back would un-suppress the paste and capture Pastry's own
+        // clip on the next cycle. This also catches another poll having
+        // captured the same change first, which leaves the count moved while
+        // the pasteboard itself has not.
         guard lastChangeCount == seenBeforeReading else { return }
+
+        // The other is somebody copying. `NSPasteboard` reads what is on it
+        // when the read runs, not what was on it when this poll decided to
+        // read, so the text that came back may belong to the newer change —
+        // which is why Apple's own advice is to compare the change count
+        // either side of a read. It cannot be told apart from the older text,
+        // so it is not worth guessing: drop it, and the next poll takes the
+        // newer change knowing what it is reading.
+        guard source.changeCount == changeCount else { return }
 
         guard let text = read else {
             // A writer bumps the change count with clearContents() before it

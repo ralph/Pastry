@@ -22,11 +22,31 @@ private final class FakeClipboard: ClipboardSource {
     /// pasteboard operation in the middle of a read.
     var duringRead: (() -> Void)?
 
+    /// Set before the read that should park. It parks there until
+    /// `releaseTheRead()`, which is how a test gets a second read to arrive
+    /// while the first is still going — the fake is otherwise too quick to
+    /// overlap anything.
+    var holdsTheRead = false
+    private var held: CheckedContinuation<Void, Never>?
+
+    /// Disarms as well as resumes: a read that has not started yet would
+    /// otherwise park after the test had finished waiting for it, with
+    /// nobody left to let it go.
+    func releaseTheRead() {
+        holdsTheRead = false
+        held?.resume()
+        held = nil
+    }
+
     func string() async -> String? {
         readCount += 1
         if let duringRead {
             self.duringRead = nil
             duringRead()
+        }
+        if holdsTheRead {
+            holdsTheRead = false
+            await withCheckedContinuation { held = $0 }
         }
         if failNextRead {
             failNextRead = false
@@ -106,6 +126,18 @@ struct ClipboardMonitorTests {
             onCapture: onCapture
         )
         return (clipboard, monitor)
+    }
+
+    /// Waits for something another task will do, rather than sleeping for a
+    /// guessed interval and hoping. Returns as soon as it is true.
+    private func until(
+        _ condition: () -> Bool,
+        within limit: Duration = .seconds(2)
+    ) async {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     @Test("captures nothing when the pasteboard has not changed")
@@ -280,19 +312,32 @@ struct ClipboardMonitorTests {
         #expect(captured.map(\.text) == ["user copied this a moment later"])
     }
 
-    // MARK: - Sleeping with the displays
+    /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`
+    /// returns what is on it when the read runs, so the text may belong to
+    /// the newer change and there is no telling it from the older one. It is
+    /// dropped, and the next poll takes the newer change knowing what it is.
+    @Test("drops a read that a copy overtook, and takes the copy next")
+    func dropsAReadOvertakenByACopy() async throws {
+        var captured: [Clip] = []
+        let (clipboard, monitor) = makeMonitor { captured.append($0) }
 
-    /// Waits for something the poll loop will do, rather than sleeping for a
-    /// guessed interval and hoping. Returns as soon as it is true.
-    private func until(
-        _ condition: () -> Bool,
-        within limit: Duration = .seconds(2)
-    ) async {
-        let deadline = ContinuousClock.now.advanced(by: limit)
-        while !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        clipboard.holdsTheRead = true
+        clipboard.copy("the one being read")
+        let parked = Task { await monitor.poll() }
+        await until { clipboard.readCount == 1 }
+        try #require(clipboard.readCount == 1, "the first read never parked")
+
+        clipboard.copy("the copy that overtook it")
+        clipboard.releaseTheRead()
+        await parked.value
+        #expect(captured.isEmpty)
+
+        await monitor.poll()
+
+        #expect(captured.map(\.text) == ["the copy that overtook it"])
     }
+
+    // MARK: - Sleeping with the displays
 
     @Test("stops polling while the displays are asleep")
     func pausesWhileTheScreensSleep() {
@@ -378,6 +423,74 @@ struct ClipboardMonitorTests {
         try? await Task.sleep(for: .milliseconds(120))
 
         #expect(captured.isEmpty)
+    }
+
+    /// The case this was filed for: a slow read spanning a display sleep and
+    /// the wake after it, which is the one way two reads can be in flight
+    /// together — the pause leaves the first running and the wake starts
+    /// another at once. The clip waiting on the pasteboard at wake arrives,
+    /// once, and the overtaken read adds nothing.
+    @Test("takes the clip waiting at wake exactly once, over a slow read")
+    func sleepAndWakeDuringASlowRead() async throws {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        clipboard.holdsTheRead = true
+        clipboard.copy("read as the screen went dark")
+        await until { clipboard.readCount == 1 }
+        try #require(clipboard.readCount == 1, "the first read never parked")
+
+        screens.sleep()
+        clipboard.copy("copied while the screen was dark")
+        screens.wake()
+        clipboard.releaseTheRead()
+
+        await until { !captured.isEmpty }
+        // Long enough for several more polls, so a second capture would show.
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(captured.map(\.text) == ["copied while the screen was dark"])
+    }
+
+    /// Two reads can be in flight for the same change: a slow read, the
+    /// displays sleeping and waking, and nobody copying in between. The first
+    /// to finish captures, and the second must not capture it again — which
+    /// the change count cannot tell on its own, the pasteboard not having
+    /// moved. That is what the older of the two guards is for.
+    @Test("captures one change once, even read twice")
+    func overlappingReadsOfOneChange() async throws {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        clipboard.holdsTheRead = true
+        clipboard.copy("copied once")
+        await until { clipboard.readCount == 1 }
+        try #require(clipboard.readCount == 1, "the first read never parked")
+
+        screens.sleep()
+        screens.wake()
+
+        // The wake's poll has to land while the first read is still parked.
+        // Released first, it would capture and leave the wake poll nothing to
+        // read, and the two would never have overlapped at all.
+        await until { !captured.isEmpty }
+        try #require(captured.count == 1, "the wake never polled")
+
+        clipboard.releaseTheRead()
+        // Long enough for several more polls, so a second capture would show.
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(captured.map(\.text) == ["copied once"])
     }
 
     /// Waking polls at once rather than an interval later — see
