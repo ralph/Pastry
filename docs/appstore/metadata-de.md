@@ -189,10 +189,34 @@ blocker for submitting.
 ## What a second locale needs beyond text
 
 - **Screenshots are per-localization.** A new localization does not inherit
-  the English ones, and German screenshots should show the German interface —
-  which means running the app under a German system language, as
-  `metadata.md` describes for the English set. The existing shots also still
-  show the removed Merge All row, so both sets have to be recaptured anyway.
+  the English ones, so German needs its own four. They do *not* need a German
+  system language: `-AppleLanguages '(de)'` on the demo instance is enough,
+  because every surface in the shots is drawn by Pastry itself and the menu
+  bar strip is replaced anyway. `tools/screenshots/README.md` has the rest.
+
+## Screenshot headlines
+
+The English set carries its headline in the picture, so the German set needs
+its own — same voice, the app's own words, `du` throughout. `tools/screenshots`
+has what they are set in; these are the strings.
+
+| # | Shot | Headline | Subtitle |
+| --- | --- | --- | --- |
+| 1 | the menu open under the scissors | `Alles Kopierte, einen Klick entfernt.` | `Die Schere in der Menüleiste hält deine letzten Einträge bereit, mit einem Suchfeld zum Filtern. Ein Klick fügt ein.` |
+| 2 | the bezel mid-walk, 3 of 10 | `⇧⌘V halten. Zurücktippen. Loslassen.` | — |
+| 3 | the menu filtered by a search | `Tippen und finden.` | `Die Suche filtert die Liste beim Tippen. Sie durchsucht den ganzen Eintrag, nicht nur den Teil, den eine Zeile zeigt.` |
+| 4 | Settings, General | `Dein Verlauf, deine Grenzen.` | — |
+
+"Einträge" rather than "Clips", "Verlauf" rather than "Historie", and the
+bezel is not named in shot 2 — the English headline does not name it either,
+it describes the gesture.
+
+## The demo history, in German
+
+The English shots are taken of ten invented clippings. The German ones need
+their own, not a translation: shot 3 types a query into the search field, and
+what makes that shot work is that it leaves about half the list standing.
+`tools/screenshots/compose.py` holds both sets.
 - **The review notes are not localized** and stay in English: they are read by
   App Review, not by users. They did claim the app is English-only, which was
   true when written and is not now; `review-notes.txt` says so correctly.

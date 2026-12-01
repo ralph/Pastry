@@ -3,8 +3,15 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
-## Unreleased
+## 0.2.0 — 2026-12-01
 
+One feature fewer, and a paste that goes where you meant it.
+
+- **Merge All is gone.** It joined the whole history into one clipping. It
+  came over from Flycut rather than being wanted, and went unused: what it
+  cost was a menu row, a string in two languages, and — being the one other
+  thing that wrote to the pasteboard — a share of the care that keeps writes
+  from treading on one another. The rewrite exists to make the app smaller.
 - A clipping is no longer pasted into the wrong application. Choosing one can
   wait a moment while Pastry reads the clipboard first, and if you gave up
   waiting and switched to something else, the keystroke landed there. It is
@@ -18,22 +25,17 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
   seconds, after which the paste goes ahead without it — and the read runs
   on a queue of Pastry's own, so one unanswered read can no longer tie up
   the threads the rest of the app needs to do anything at all.
+- A clipping copied in the moment before Pastry writes to the pasteboard is
+  no longer lost. Choosing a clip replaces what is on the pasteboard, and
+  anything copied since the last poll — up to half a second, longer if the
+  copy was slow to read — went with it, never reaching the history. Pastry
+  now reads the pasteboard before overwriting it, so that clipping is kept.
 - Pasting the oldest clipping no longer loses it. With the history full and
   something copied a moment earlier, pasting from the bottom of the list let
   the new clipping in and pushed the one being pasted out — so it was pasted
   and then gone from the history. The clipping you choose is now kept, and
   still ends up at the top of the list where it belongs, whatever arrived
   while it was being pasted.
-- **Merge All is gone.** It joined the whole history into one clipping. It
-  came over from Flycut rather than being wanted, and went unused: what it
-  cost was a menu row, a string in two languages, and — being the one other
-  thing that wrote to the pasteboard — a share of the care that keeps writes
-  from treading on one another. The rewrite exists to make the app smaller.
-- A clipping copied in the moment before Pastry writes to the pasteboard is
-  no longer lost. Choosing a clip replaces what is on the pasteboard, and
-  anything copied since the last poll — up to half a second, longer if the
-  copy was slow to read — went with it, never reaching the history. Pastry
-  now reads the pasteboard before overwriting it, so that clipping is kept.
 
 ## 0.1.2 — 2026-12-01
 
