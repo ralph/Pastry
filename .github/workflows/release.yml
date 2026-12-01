@@ -27,7 +27,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         # Pinned to a commit, not a tag: this job holds the signing
@@ -284,7 +284,7 @@ jobs:
       # Also kept as an artifact, so a manual run that publishes nothing
       # still leaves something to look at.
       - name: Keep the DMG
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Pastry-dmg
           path: ${{ steps.package.outputs.dmg }}
@@ -317,7 +317,7 @@ jobs:
     # Bump with the other two, in this file and in ci.yml.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         # v1.7.0, pinned to a commit for the same reason as above: this job
@@ -540,7 +540,7 @@ jobs:
       # run by hand.
       - name: Keep the package
         if: always() && steps.export.outputs.pkg != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Pastry-pkg
           path: ${{ steps.export.outputs.pkg }}

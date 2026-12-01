@@ -17,7 +17,7 @@ jobs:
     # Bump together with release.yml when GitHub retires the label.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Select Xcode
         # Pinned to a commit for the same reason release.yml is. v1.7.0.
