@@ -225,8 +225,16 @@ final class ClipboardMonitor {
         // MainActor.assertIsolated, not assumed.
         let limit = catchUpLimit
         let (finished, report) = AsyncStream<Void>.makeStream()
-        Task { @MainActor [weak self] in
+        let polls = Task { @MainActor [weak self] in
             await self?.poll()
+            // Abandoned, so the second poll is not wanted: the write has
+            // already happened, and polling now would spend one of the two
+            // attempts `poll()` gives a change whose text is not readable
+            // yet — on some later clipping, which would then be written off
+            // after one failed read by the loop instead of two and lost.
+            // The read itself is still not cancellable; this only stops the
+            // task going on to do more.
+            guard !Task.isCancelled else { return }
             await self?.poll()
             report.yield()
         }
@@ -235,8 +243,10 @@ final class ClipboardMonitor {
             report.yield()
         }
         for await _ in finished { break }
-        // Cancelled rather than left to finish: otherwise every paste leaves
-        // a task sleeping out the rest of the limit behind it.
+        // Both arms cancelled rather than left to finish: otherwise every
+        // paste leaves a task sleeping out the rest of the limit behind it,
+        // and an abandoned catch-up goes on polling after the write.
+        polls.cancel()
         timer.cancel()
         report.finish()
     }

@@ -411,8 +411,21 @@ struct ClipboardMonitorTests {
         // already returned, so awaiting the task below does not wait for the
         // read. That a resumed read lands into nothing is the change-count
         // guard's doing, and `dropsAReadOvertakenByACopy` is what pins it.
+        // Something arrives after the write, so the abandoned poll has
+        // something it *could* read. Without it the poll returns on the
+        // change count and the assertion below passes either way — which is
+        // how the first version of it passed against the regression.
+        clipboard.copy("arrived after the paste")
+
         clipboard.releaseTheRead()
         await written.value
+
+        // And the catch-up stops there rather than going on to its second
+        // poll, which would spend one of the two attempts a change gets when
+        // its text is not readable yet. Waiting for the wrong outcome,
+        // because the right one is the absence of a read.
+        await until({ clipboard.readCount > 1 }, within: .milliseconds(500))
+        #expect(clipboard.readCount == 1, "the abandoned catch-up polled again after the write")
     }
 
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`
