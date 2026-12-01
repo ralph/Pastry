@@ -44,6 +44,24 @@ DEMO_CLIPS = [
     ("CGEventPost(kCGHIDEventTap, event)", "Xcode", 310),
 ]
 
+# The German set is not a translation of the English one. Shot 3 types a
+# query, and what makes that shot work is how much of the list it leaves
+# standing: five of these ten contain "er", as five of the ten above contain
+# "re". The lengths are picked the same way, and so that none of them is
+# cut mid-space.
+DEMO_CLIPS_DE = [
+    ("https://developer.apple.com/design/human-interface-guidelines/menus", "Safari", 4),
+    ("git rebase --interactive origin/main", "Terminal", 11),
+    ("func previewText(for clip: Clip) -> String", "Xcode", 23),
+    ("Probe ist auf Donnerstag verschoben, 19:00 Uhr.", "Messages", 47),
+    ("Die unterschriebene Fassung hängt an, sag kurz Bescheid.", "Mail", 68),
+    ("Tisch für zwei um acht gebucht.", "Notes", 95),
+    ("xcrun notarytool submit Pastry-0.2.0.dmg", "Terminal", 140),
+    ("rgba(126, 87, 194, 0.18)", "Xcode", 185),
+    ("Pastry merkt sich, was du kopierst, und gibt es dir zurück.", "Notes", 240),
+    ("CGEventPost(kCGHIDEventTap, event)", "Xcode", 310),
+]
+
 DEMO_APPS = {
     "Safari": "/Applications/Safari.app",
     "Terminal": "/System/Applications/Utilities/Terminal.app",
@@ -187,11 +205,12 @@ def cmd_history(args):
         raise SystemExit(f"{out} already exists. Pass --force to replace it.")
 
     now = time.time() - REFERENCE_DATE
+    source = DEMO_CLIPS_DE if args.language == "de" else DEMO_CLIPS
     clips = [{"text": text,
               "appName": app,
               "appBundleURL": "file://" + DEMO_APPS[app] + "/",
               "date": now - minutes * 60}
-             for text, app, minutes in DEMO_CLIPS]
+             for text, app, minutes in source]
     fresh = not out.parent.exists()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(clips, ensure_ascii=False))
@@ -203,6 +222,34 @@ def cmd_history(args):
         out.parent.chmod(0o700)
     out.chmod(0o600)
     print(f"{out}: {len(clips)} clippings")
+
+
+def write_gradient(reference, width, height, squash, out):
+    """The reference's gradient on a canvas of its own.
+
+    `squash` is 4/3 for a backdrop, which the upscale in `compose` stretches
+    back out, and 1 for anything that is already at the finished scale.
+    """
+    with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
+        column = Path(scratch) / "column.png"
+        gradient_column(reference, column)
+        values = read_column(column)
+        at = extrapolate(values)
+
+        lines = [f"# ImageMagick pixel enumeration: 1,{height},65535,srgb"]
+        for y in range(height):
+            t = y * squash
+            i = int(t)
+            frac = t - i
+            a, b = at(i), at(i + 1)
+            c = [a[k] + (b[k] - a[k]) * frac for k in range(3)]
+            lines.append(f"0,{y}: ({int(round(c[0]))},{int(round(c[1]))},"
+                         f"{int(round(c[2]))})  #000000  srgb")
+        text = Path(scratch) / "column.txt"
+        text.write_text("\n".join(lines) + "\n")
+        magick(text, "-depth", "16", column)
+        magick(column, "-colorspace", "RGB", "-resize", f"{width}x{height}!",
+               "-colorspace", "sRGB", "-depth", "8", out)
 
 
 def cmd_backdrop(args):
@@ -217,28 +264,29 @@ def cmd_backdrop(args):
     if width < CROP[0] or height < CROP[1]:
         raise SystemExit(f"--screen {width}x{height} is smaller than the "
                          f"{CROP[0]}x{CROP[1]} a screenshot is cut from.")
-
-    with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
-        column = Path(scratch) / "column.png"
-        gradient_column(args.reference, column)
-        values = read_column(column)
-        at = extrapolate(values)
-
-        lines = [f"# ImageMagick pixel enumeration: 1,{height},65535,srgb"]
-        for y in range(height):
-            t = y * SCALE
-            i = int(t)
-            frac = t - i
-            a, b = at(i), at(i + 1)
-            c = [a[k] + (b[k] - a[k]) * frac for k in range(3)]
-            lines.append(f"0,{y}: ({int(round(c[0]))},{int(round(c[1]))},"
-                         f"{int(round(c[2]))})  #000000  srgb")
-        text = Path(scratch) / "column.txt"
-        text.write_text("\n".join(lines) + "\n")
-        magick(text, "-depth", "16", column)
-        magick(column, "-colorspace", "RGB", "-resize", f"{width}x{height}!",
-               "-colorspace", "sRGB", "-depth", "8", args.out)
+    write_gradient(args.reference, width, height, SCALE, args.out)
     wrote(args.out, (width, height))
+
+
+def cmd_panel(args):
+    """The left-hand side of a shot, with a headline that is not in any shot yet.
+
+    `compose` normally lifts those columns straight out of the picture it is
+    replacing, headline and all. A first set in a new language has nothing to
+    lift, so this lays the same gradient down and draws on it instead.
+    """
+    with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
+        plain = Path(scratch) / "plain.png"
+        write_gradient(args.reference, HEADLINE_COLS, FINAL[1], 1, plain)
+        command = [args.renderer, str(plain), str(args.out)]
+        for line in args.head:
+            command += ["--head", line]
+        for line in args.sub:
+            command += ["--sub", line]
+        done = subprocess.run(command, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise SystemExit(done.stderr.strip() or "the headline renderer failed")
+    wrote(args.out, (HEADLINE_COLS, FINAL[1]))
 
 
 def transform(raw, crop_x, out):
@@ -307,11 +355,30 @@ def cmd_compose(args):
         work = Path(scratch)
         srgb = work / "capture-srgb.png"
         to_srgb(args.raw, srgb)
-        crop_x, score = align(srgb, args.reference, work)
-        print(f"aligned at x={crop_x} (mean difference {score:.2f}/255)")
+        if args.at is not None:
+            crop_x = args.at
+            print(f"cropping at x={crop_x}, as told")
+        else:
+            crop_x, score = align(srgb, args.reference, work)
+            print(f"aligned at x={crop_x} (mean difference {score:.2f}/255)")
+            # Searching for the crop only works when the two shots say the
+            # same thing. A set in another language does not, and the search
+            # will happily settle on the edge of its range — so it says so
+            # rather than letting a misaligned shot through.
+            if score > 15:
+                raise SystemExit(
+                    f"the best crop still differs by {score:.1f}/255, which "
+                    "is not a match. If this is a new language, the reference "
+                    "says something else and there is nothing to align to: "
+                    "pass --at with the crop the matching English shot used.")
         transform(srgb, crop_x, work / "t.png")
-        magick(args.reference, "-crop", f"{HEADLINE_COLS}x{FINAL[1]}+0+0", "+repage",
-               work / "left.png")
+        if args.left:
+            # A panel drawn by `panel`, for a set whose headline is in no
+            # earlier shot.
+            magick(args.left, work / "left.png")
+        else:
+            magick(args.reference, "-crop", f"{HEADLINE_COLS}x{FINAL[1]}+0+0",
+                   "+repage", work / "left.png")
         magick(args.reference, "-crop", f"{FINAL[0]}x{BAR_ROWS}+0+0", "+repage",
                work / "top.png")
         magick(work / "t.png",
@@ -361,6 +428,8 @@ def main():
                    help="<throwaway home>/Library/Application Support/Pastry/history.json")
     p.add_argument("--force", action="store_true",
                    help="replace a file that is already there")
+    p.add_argument("--language", choices=("en", "de"), default="en",
+                   help="which set of demo clippings to write")
     p.set_defaults(func=cmd_history)
 
     p = sub.add_parser("backdrop", help="the image to put on the screen")
@@ -370,10 +439,27 @@ def main():
                    help="the screen's size in pixels, not points")
     p.set_defaults(func=cmd_backdrop)
 
+    p = sub.add_parser("panel", help="a left-hand side with a new headline")
+    p.add_argument("reference")
+    p.add_argument("--out", required=True)
+    p.add_argument("--head", action="append", default=[],
+                   help="a line of the headline; repeat for more")
+    p.add_argument("--sub", action="append", default=[],
+                   help="a line of the subtitle; repeat for more")
+    p.add_argument("--renderer", default="./headline",
+                   help="the compiled headline.swift")
+    p.set_defaults(func=cmd_panel)
+
     p = sub.add_parser("compose", help="an App Store screenshot")
     p.add_argument("raw")
     p.add_argument("reference")
     p.add_argument("--out", required=True)
+    p.add_argument("--left",
+                   help="a panel from `panel`, instead of the reference's own "
+                        "headline")
+    p.add_argument("--at", type=int,
+                   help="the crop's x, skipping the search; needed when the "
+                        "reference is in another language")
     p.set_defaults(func=cmd_compose)
 
     p = sub.add_parser("site", help="the site's crop")

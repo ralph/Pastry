@@ -202,7 +202,7 @@ has what they are set in; these are the strings.
 
 | # | Shot | Headline | Subtitle |
 | --- | --- | --- | --- |
-| 1 | the menu open under the scissors | `Alles Kopierte, einen Klick entfernt.` | `Die Schere in der Menüleiste hält deine letzten Einträge bereit, mit einem Suchfeld zum Filtern. Ein Klick fügt ein.` |
+| 1 | the menu open under the scissors | `Alles Kopierte,` / `einen Klick entfernt.` | `Die Schere in der Menüleiste hält deine letzten Einträge bereit, mit einem Suchfeld zum Filtern. Ein Klick fügt ein.` |
 | 2 | the bezel mid-walk, 3 of 10 | `⇧⌘V halten. Zurücktippen. Loslassen.` | — |
 | 3 | the menu filtered by a search | `Tippen und finden.` | `Die Suche filtert die Liste beim Tippen. Sie durchsucht den ganzen Eintrag, nicht nur den Teil, den eine Zeile zeigt.` |
 | 4 | Settings, General | `Dein Verlauf, deine Grenzen.` | — |
