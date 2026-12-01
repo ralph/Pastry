@@ -10,9 +10,27 @@ enum PasteOutcome: String, Equatable {
     case cancelled
     /// Another paste was still in flight; this one did nothing at all.
     case alreadyPasting
-    /// The user moved to a different application while the clip was being put
-    /// on the pasteboard, so the keystroke was withheld. The clip is on the
+    /// Something other than the clip's own application was in front when the
+    /// keystroke would have been sent, so it was withheld. The clip is on the
     /// pasteboard and ⌘V by hand still pastes it.
+    ///
+    /// Deliberately silent, which is a decision rather than an omission.
+    /// There is nowhere to say it: the bezel calls `hide()` before it pastes,
+    /// and the status menu has closed, so neither path has anything on screen
+    /// — a message would mean new UI of its own.
+    ///
+    /// And the likeliest way to get here is not the user walking away. The
+    /// window this guards is mostly the 0.2 s focus settle, not the catch-up
+    /// read that prompted it: `catchUp()` returns at once unless a change is
+    /// sitting unpolled, which it rarely is. So the common case is another
+    /// application stealing the front — a call window, an installer
+    /// finishing, something launched a minute ago finally appearing — which
+    /// the user did not ask for and would not want explained.
+    ///
+    /// What there is instead is the log: `AppDelegate.choose` records this
+    /// outcome by name, so a paste that did nothing can be accounted for
+    /// after the fact. The same bargain the display-sleep pause takes, for
+    /// the same reason — the only other sign is something not happening.
     case focusMoved
 }
 
