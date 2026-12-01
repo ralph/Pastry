@@ -217,35 +217,41 @@ Four, uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
 | 3 | the menu filtered by a search | Find it by typing. |
 | 4 | Settings, General | Your history, your limits. |
 
-They are real captures of the shipped app, not mock-ups. Shots 1 and 3 show
-the menu as 0.1.x had it, with a **Merge All** row under Clear All; that row
-is gone from the next version, so both have to be recaptured before it is
-submitted. How they were made, because it will have to be repeated for 0.2.0:
+They are real captures of the shipped app, not mock-ups. Shots 1 and 3 were
+retaken for 0.2.0, which drops the **Merge All** row the 0.1.x menu carried
+under Clear All; shots 2 and 4 are unchanged, because neither of them shows the
+menu. The new pair is in [screenshots/](screenshots/) and is **not on the
+record yet** — the version in review still has the 0.1.2 set, and a version
+attached to a submission is not editable, so they go up with the resubmission.
 
-- **A demo history.** The app reads
-  `~/Library/Application Support/Pastry/history.json`, so a hand-written one of
-  ten plausible clippings — attributed to Safari, Terminal, Xcode, Notes, Mail
-  and Messages — was placed in a throwaway home and Pastry launched with
-  `CFFIXED_USER_HOME` pointing at it. Note `HOME` alone does **not** work:
-  `FileManager.urls(for: .applicationSupportDirectory, …)` resolves the real
-  home regardless. Nothing of the actual user's was touched or shown.
-- **A backdrop.** A borderless full-screen window drawing a gradient in the
-  site's accent colours (`#FFE9EC` → `#D4687F`), so the translucent menu and
-  bezel sample something real. Capturing a window on its own with
-  `screencapture -l` renders the vibrancy as flat grey — it must be a
-  full-screen capture over a real backdrop, then cropped.
-- **A clean menu bar.** The right-hand side of a real menu bar is full of other
-  apps' icons. An empty stretch of the same bar was stretched across them and
-  the scissors pasted back, which is seamless because the backdrop gradient is
-  vertical only.
+How a reshoot is done is in
+[tools/screenshots/README.md](../../tools/screenshots/README.md), with the
+script that does the arithmetic. What is worth knowing here:
+
+- **Nothing of the user's is in them.** Pastry is launched against a throwaway
+  home with `CFFIXED_USER_HOME` and a demo history of ten clippings. `HOME`
+  alone does **not** work: `FileManager.urls(for: .applicationSupportDirectory,
+  …)` resolves the real home regardless.
+- **A backdrop**, because `screencapture -l` renders a window's vibrancy as
+  flat grey: it has to be a full-screen capture over something real, cropped
+  afterwards.
+- **2880×1800 is larger than the screen.** The capture is cropped to 2160×1350
+  and scaled up by 4/3 — so the backdrop is squashed by 4/3 first, or the
+  gradient comes out stretched and no longer matches the shots beside it.
+- **A reshoot copies everything but the menu from the shot it replaces** — the
+  gradient, the headline, the scissors in the menu bar. That is what keeps the
+  four of them from drifting apart, and it is why no fonts are needed for the
+  headline and the menu bar needs no cleaning up.
 - **The bezel.** Opened by synthesising ⇧⌘V with the modifiers held down, and
   dismissed with Escape *before* releasing them — releasing would paste into
   whatever was frontmost.
 - **Alpha.** `screencapture` output carries an alpha channel and App Store
-  Connect rejects it outright, even when every pixel is opaque. Flatten with
-  `-alpha remove -alpha off` before uploading.
+  Connect rejects it outright, even when every pixel is opaque.
+- **ImageOptim** last, before uploading: about 12% off these, losslessly.
 
-The two site images in `site/assets/` are tighter crops of the same captures.
+The site's two images are the same captures at their own scale, cropped
+tighter. `site/assets/shot-menu.webp` was retaken along with shot 1 and is
+live; `shot-bezel.webp` is unchanged.
 
 ## Compliance declarations, which the public API cannot see
 

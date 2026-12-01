@@ -1,0 +1,127 @@
+# Reshooting the menu screenshots
+
+The App Store set and the two pictures on the site are real captures of the
+shipped app, so anything that changes the menu — a row added or taken away, a
+new piece of chrome — makes them wrong and they have to be taken again.
+
+Everything here exists because the menu cannot be photographed on its own:
+`screencapture -l` renders a window's vibrancy as flat grey, so the menu has
+to be caught in a full-screen capture, over something real, and cut out
+afterwards.
+
+## What is automated and what is not
+
+`compose.py` does the parts that are arithmetic. The capture in the middle is
+a few lines of shell, below, because it drives a live screen.
+
+The shot being replaced is the script's *reference*: everything outside the
+menu — the gradient, the headline, the scissors in the menu bar — is carried
+over from it unchanged. That is what keeps a reshot screenshot from drifting
+away from the ones beside it on the store page, and it means the headline
+needs no fonts and the menu bar needs no cleaning up.
+
+## 1. A throwaway home
+
+The app reads `~/Library/Application Support/Pastry/history.json`, so the shots
+are taken of a history that is not the user's:
+
+```bash
+RIG=/tmp/pastry-shots
+python3 tools/screenshots/compose.py history \
+  --out "$RIG/home/Library/Application Support/Pastry/history.json"
+```
+
+`HOME` alone does **not** redirect it — `FileManager.urls(for:
+.applicationSupportDirectory, …)` resolves the real home regardless.
+`CFFIXED_USER_HOME` does, and it takes the preferences with it, so the demo
+instance cannot write to the real ones either.
+
+## 2. A backdrop
+
+```bash
+python3 tools/screenshots/compose.py backdrop docs/appstore/screenshots/01-menu.png \
+  --out "$RIG/backdrop.png" --screen 2940x1912
+swiftc -O -o "$RIG/backdrop" tools/screenshots/backdrop.swift
+```
+
+`--screen` is the screen's size in **pixels**, not points: a 1470×956 display
+at 2x is 2940×1912. It has to be at least 2160×1350, because that is the region
+the finished 2880×1800 shot is scaled up from.
+
+The backdrop window sits just below the menu bar and above every ordinary
+window, so nothing of the user's is on screen while the capture is taken and
+nothing has to be closed first.
+
+## 3. The capture
+
+```bash
+CFFIXED_USER_HOME="$RIG/home" /Applications/Pastry.app/Contents/MacOS/Pastry \
+  -AppleLanguages '(en)' -AppleLocale en_US & DEMO=$!
+"$RIG/backdrop" "$RIG/backdrop.png" &
+sleep 3
+osascript <<EOF
+tell application "System Events"
+  repeat with p in (every process whose name is "Pastry")
+    if (unix id of p) is $DEMO then click menu bar item 1 of menu bar 2 of p
+  end repeat
+end tell
+EOF
+sleep 1.5
+screencapture -x -t png "$RIG/raw-menu.png"
+osascript -e 'tell application "System Events" to keystroke "re"'
+sleep 1.2
+screencapture -x -t png "$RIG/raw-search.png"
+osascript -e 'tell application "System Events" to key code 53'
+kill $DEMO; pkill -f "$RIG/backdrop"
+```
+
+Four things that are easy to get wrong:
+
+- **The language.** The app follows the system, so on a German Mac the English
+  shots need `-AppleLanguages '(en)'`. The same switch is how a German set
+  would be taken without changing the system language.
+- **Which Pastry.** The user's own copy is usually running, and both instances
+  answer to the name "Pastry": `every process whose name is "Pastry"` filtered
+  on `unix id` picks the right one, where `first process whose unix id is …`
+  quietly picks the wrong one and photographs the user's clipboard.
+- **Where the keystrokes go.** They go to whatever has focus, which is the open
+  menu — and the frontmost *application* is still whatever it was, so checking
+  that first proves nothing. Type only after the click has opened the menu, or
+  the filter lands in somebody else's window.
+- **The second scissors.** Two instances put two icons in the menu bar. It does
+  not matter: the whole strip comes from the reference anyway.
+
+## 4. The finished shots
+
+```bash
+python3 tools/screenshots/compose.py compose "$RIG/raw-menu.png" \
+  docs/appstore/screenshots/01-menu.png --out "$RIG/01-menu.png"
+python3 tools/screenshots/compose.py site "$RIG/raw-menu.png" \
+  site/assets/shot-menu.webp --out "$RIG/shot-menu.png" --at 1404,0
+cwebp -q 90 "$RIG/shot-menu.png" -o site/assets/shot-menu.webp
+```
+
+`compose` finds its own crop — the menu opens wherever the other menu bar icons
+leave the status item, which is not ours to choose, so the crop is the one that
+makes the rows above the search field land on the reference's. It prints the
+offset it picked and how close the match is; a mean difference of a few units
+out of 255 is the dither and the rescaling, and anything much larger means it
+matched the wrong thing.
+
+`site` cannot do the same, because its crop is the capture at its own scale and
+has no second copy of the menu to line up with. `--at` is the top-left corner
+of the crop in the capture; read it off `compose`'s offset the first time, or
+measure it against the picture being replaced.
+
+Then, before committing or uploading, run the PNGs through **ImageOptim** —
+around 12% off these, losslessly. It leaves WebP alone, which `cwebp -q 90`
+has already handled.
+
+## What App Store Connect checks
+
+- **2880×1800**, one of four sizes it accepts for Mac.
+- **No alpha channel.** A `screencapture` always has one, every pixel of it
+  opaque, and Connect rejects the file anyway. `compose` strips it.
+- Screenshots are **per localization** and are not inherited, so a German
+  listing needs its own set, taken the same way with `-AppleLanguages '(de)'`
+  and a German demo history.
