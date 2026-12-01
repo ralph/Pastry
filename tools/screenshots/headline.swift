@@ -7,8 +7,15 @@ import AppKit
 // picture it is replacing, which is both exact and free. This is for the
 // first German set, where there is nothing to lift.
 //
-//   headline <background.png> <out.png> --head "line" [--head "line"] …
-//                                       [--sub "line"] …
+//   headline <width>x<height> <out.png> --head "line" [--head "line"] …
+//                                        [--sub "line"] …
+//
+// It writes the text on transparency and nothing else. Drawing onto the
+// gradient here instead would be one step shorter and wrong: AppKit renders
+// into the display's colour space, so the background would come back with a
+// few units knocked off its red and meet the capture in a visible vertical
+// seam. ImageMagick composites it over the gradient instead, which leaves
+// every pixel it does not draw on exactly as it was.
 //
 // The metrics match the English set and are recorded in README.md. They are
 // here rather than on the command line because matching them is the whole
@@ -29,11 +36,16 @@ let subTop: CGFloat = 496           // block top y = 1020, likewise
 var arguments = Array(CommandLine.arguments.dropFirst())
 guard arguments.count >= 2 else {
     FileHandle.standardError.write(Data(
-        "usage: headline <background.png> <out.png> --head \"…\" [--sub \"…\"]\n".utf8))
+        "usage: headline <width>x<height> <out.png> --head \"…\" [--sub \"…\"]\n".utf8))
     exit(1)
 }
-let backgroundPath = arguments.removeFirst()
+let sizeArgument = arguments.removeFirst()
 let outPath = arguments.removeFirst()
+let parts = sizeArgument.split(separator: "x").compactMap { Int($0) }
+guard parts.count == 2, parts[0] > 0, parts[1] > 0 else {
+    FileHandle.standardError.write(Data("size wants <width>x<height> in pixels\n".utf8))
+    exit(1)
+}
 
 var head: [String] = []
 var sub: [String] = []
@@ -59,19 +71,13 @@ guard !head.isEmpty else {
     exit(1)
 }
 
-guard let background = NSImage(contentsOfFile: backgroundPath) else {
-    FileHandle.standardError.write(Data("cannot read \(backgroundPath)\n".utf8))
-    exit(1)
-}
-// The background is a crop of the finished image, which is 2x, so its point
-// size is half its pixels — and drawing happens in points.
-guard let source = NSBitmapImageRep(data: background.tiffRepresentation!) else { exit(1) }
-let pixels = NSSize(width: source.pixelsWide, height: source.pixelsHigh)
+// The finished shot is 2x, so its point size is half its pixels — and
+// drawing happens in points.
+let pixels = NSSize(width: parts[0], height: parts[1])
 let points = NSSize(width: pixels.width / 2, height: pixels.height / 2)
 
 let canvas = NSImage(size: points)
 canvas.lockFocus()
-background.draw(in: NSRect(origin: .zero, size: points))
 
 // The same colour the English set uses, which is the menu's own text colour
 // rather than pure black.
@@ -103,4 +109,4 @@ canvas.unlockFocus()
 guard let data = NSBitmapImageRep(data: canvas.tiffRepresentation!)?
     .representation(using: .png, properties: [:]) else { exit(1) }
 try! data.write(to: URL(fileURLWithPath: outPath))
-print("\(outPath): \(source.pixelsWide)x\(source.pixelsHigh)")
+print("\(outPath): \(parts[0])x\(parts[1])")

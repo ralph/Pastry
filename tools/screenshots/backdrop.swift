@@ -12,6 +12,12 @@ import AppKit
 let arguments = CommandLine.arguments
 var path: String?
 var seconds: Double = 120
+// Where to sit in the window order. "menu" is just under the menu bar, which
+// covers everything the user has open and leaves a pop-up menu on top.
+// "normal" is low enough for the bezel, which is a floating panel, and for
+// Settings, which is an ordinary window opened after this one — both would be
+// hidden underneath "menu". It covers less, so only use it for those.
+var level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
 
 var index = 1
 while index < arguments.count {
@@ -23,6 +29,15 @@ while index < arguments.count {
             exit(1)
         }
         seconds = value
+    case "--level":
+        index += 1
+        switch index < arguments.count ? arguments[index] : "" {
+        case "menu": level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
+        case "normal": level = .normal
+        default:
+            FileHandle.standardError.write(Data("--level wants menu or normal\n".utf8))
+            exit(1)
+        }
     default:
         path = arguments[index]
     }
@@ -30,7 +45,7 @@ while index < arguments.count {
 }
 
 guard let path, let image = NSImage(contentsOfFile: path) else {
-    FileHandle.standardError.write(Data("usage: backdrop <image.png> [--seconds N]\n".utf8))
+    FileHandle.standardError.write(Data("usage: backdrop <image.png> [--seconds N] [--level menu|normal]\n".utf8))
     exit(1)
 }
 
@@ -40,11 +55,13 @@ app.setActivationPolicy(.accessory)
 final class Delegate: NSObject, NSApplicationDelegate {
     let image: NSImage
     let seconds: Double
+    let level: NSWindow.Level
     var windows: [NSWindow] = []
 
-    init(image: NSImage, seconds: Double) {
+    init(image: NSImage, seconds: Double, level: NSWindow.Level) {
         self.image = image
         self.seconds = seconds
+        self.level = level
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -82,9 +99,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             defer: false,
             screen: screen
         )
-        // Just below the menu bar: covers ordinary windows and panels, leaves
-        // the bar and the pop-up menu we are here to photograph on top.
-        window.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
+        window.level = level
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         window.ignoresMouseEvents = true
         window.isOpaque = true
@@ -101,6 +116,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 }
 
-let delegate = Delegate(image: image, seconds: seconds)
+let delegate = Delegate(image: image, seconds: seconds, level: level)
 app.delegate = delegate
 app.run()

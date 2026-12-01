@@ -278,7 +278,8 @@ def cmd_panel(args):
     with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
         plain = Path(scratch) / "plain.png"
         write_gradient(args.reference, HEADLINE_COLS, FINAL[1], 1, plain)
-        command = [args.renderer, str(plain), str(args.out)]
+        text = Path(scratch) / "text.png"
+        command = [args.renderer, f"{HEADLINE_COLS}x{FINAL[1]}", str(text)]
         for line in args.head:
             command += ["--head", line]
         for line in args.sub:
@@ -286,6 +287,10 @@ def cmd_panel(args):
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(done.stderr.strip() or "the headline renderer failed")
+        # Composited here rather than drawn in Swift, so the gradient keeps
+        # the exact values the capture beside it has.
+        magick(plain, text, "-geometry", "+0+0", "-compose", "over", "-composite",
+               "-alpha", "remove", "-alpha", "off", args.out)
     wrote(args.out, (HEADLINE_COLS, FINAL[1]))
 
 
