@@ -5,6 +5,12 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## Unreleased
 
+- Pasting the oldest clipping no longer loses it. With the history full and
+  something copied a moment earlier, pasting from the bottom of the list let
+  the new clipping in and pushed the one being pasted out — so it was pasted
+  and then gone from the history. The clipping you choose is now kept, and
+  still ends up at the top of the list where it belongs, whatever arrived
+  while it was being pasted.
 - **Merge All is gone.** It joined the whole history into one clipping. It
   came over from Flycut rather than being wanted, and went unused: what it
   cost was a menu row, a string in two languages, and — being the one other
