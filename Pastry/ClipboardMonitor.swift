@@ -18,6 +18,8 @@ final class ClipboardMonitor {
     private let frontmostApp: () -> SourceApp?
     private let now: () -> Date
     private let interval: Duration
+    /// How long a write will wait for its catch-up; see `write(_:)`.
+    private let catchUpLimit: Duration
     private let onCapture: (Clip) -> Void
     private var lastChangeCount: Int
     /// A change whose text could not be read yet, awaiting one more attempt.
@@ -38,6 +40,7 @@ final class ClipboardMonitor {
         frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
         now: @escaping () -> Date = Date.init,
         interval: Duration = .milliseconds(500),
+        catchUpLimit: Duration = .seconds(3),
         screens: any ScreenSleep = SystemScreenSleep(),
         onCapture: @escaping (Clip) -> Void
     ) {
@@ -45,6 +48,7 @@ final class ClipboardMonitor {
         self.frontmostApp = frontmostApp
         self.now = now
         self.interval = interval
+        self.catchUpLimit = catchUpLimit
         self.screens = screens
         self.onCapture = onCapture
         self.lastChangeCount = source.changeCount
@@ -169,10 +173,50 @@ final class ClipboardMonitor {
     /// change count comes back from the write itself, so a copy the user
     /// makes between the two cannot be swallowed either, and no caller can
     /// forget the second step.
+    /// And bounded, because a paste is waiting on it. A pasteboard read
+    /// cannot be cancelled — `NSPasteboard.string(forType:)` is synchronous
+    /// and ignores cancellation — so a provider that never answers would hold
+    /// this call open for the rest of the process, and with it the claim
+    /// `Paster` makes for the duration of a paste. Pasting and the bezel
+    /// would both stop working, silently, until a relaunch. Three seconds is
+    /// past anything a legitimate read takes, and losing one clipping is
+    /// better than losing the paste that was asked for.
+    ///
+    /// What is given up is the waiting, not the read: it goes on and lands
+    /// into nothing, its poll discarding the result because the write has
+    /// moved the change count on by then.
     func write(_ text: String) async {
-        await poll()
-        await poll()
+        await catchUp()
         lastChangeCount = source.write(text)
+    }
+
+    private func catchUp() async {
+        await untilDone(within: catchUpLimit) { [weak self] in
+            await self?.poll()
+            await self?.poll()
+        }
+    }
+
+    /// Runs `work`, and stops waiting for it after `limit`.
+    ///
+    /// A stream rather than a continuation: both arms can finish, and
+    /// resuming a continuation twice is a crash while a second yield to a
+    /// stream nobody is reading is simply dropped.
+    private func untilDone(
+        within limit: Duration,
+        _ work: @escaping @MainActor () async -> Void
+    ) async {
+        let (finished, report) = AsyncStream<Void>.makeStream()
+        Task { @MainActor in
+            await work()
+            report.yield()
+        }
+        Task {
+            try? await Task.sleep(for: limit)
+            report.yield()
+        }
+        for await _ in finished { break }
+        report.finish()
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.

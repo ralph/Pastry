@@ -5,6 +5,12 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## Unreleased
 
+- A clipboard read that never finishes can no longer stop pasting. Pastry
+  reads the clipboard before writing to it, so a clipping copied a moment
+  ago is kept rather than overwritten — but an application that never
+  answered that read used to hold the paste open, and pasting and the bezel
+  then stayed dead until Pastry was relaunched. The read now gets three
+  seconds, after which the paste goes ahead without it.
 - Pasting the oldest clipping no longer loses it. With the history full and
   something copied a moment earlier, pasting from the bottom of the list let
   the new clipping in and pushed the one being pasted out — so it was pasted
