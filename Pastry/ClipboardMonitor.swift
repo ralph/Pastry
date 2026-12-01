@@ -92,7 +92,13 @@ final class ClipboardMonitor {
                 // thread, which is where NSWorkspace posts these.
                 queue: nil
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stopPolling() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.stopPolling()
+                    // Logged because the pause is otherwise invisible: the
+                    // only sign of it is a clip that was never captured.
+                    Log.clipboard.info("displays asleep, pausing the watch")
+                }
             },
             screenNotifications.addObserver(
                 forName: NSWorkspace.screensDidWakeNotification,
@@ -102,7 +108,11 @@ final class ClipboardMonitor {
                 // No "is it still started" guard: `stop()` takes these
                 // observers off, so a monitor stopped while the screens were
                 // dark is not here to be woken.
-                MainActor.assumeIsolated { self?.startPolling() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.startPolling()
+                    Log.clipboard.info("displays awake, watching again")
+                }
             },
         ]
     }
