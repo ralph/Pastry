@@ -252,6 +252,32 @@ The site's two images are the same captures at their own scale, cropped
 tighter. `site/assets/shot-menu.webp` was retaken along with shot 1 and is
 live; `shot-bezel.webp` is unchanged.
 
+## TestFlight
+
+Separate from the store listing, and easy to forget because nothing in the
+submission flow asks for it.
+
+| | |
+| --- | --- |
+| Group | `Internal Testers`, internal, with access to all builds |
+| Test Information | en-US and de-DE, set 2026-12-01 |
+| Feedback email | the same contact as App Review |
+
+**Internal testing needs no approval from Apple.** Beta App Review applies to
+external testers only, so a build is available to the internal group as soon
+as it finishes processing. What it does need is Test Information: without it
+the Feedback button in the TestFlight app has nowhere to send, and external
+testing cannot start at all.
+
+A tester who never accepts the emailed invitation stays `INVITED` and sees
+nothing, however many valid builds there are. There is no resend in the API;
+removing them from the group and adding them back sends a fresh invitation:
+
+```bash
+asc testflight testers remove-groups --id TESTER_ID --group GROUP_ID --confirm
+asc testflight testers add-groups --id TESTER_ID --group GROUP_ID
+```
+
 ## Compliance declarations, which the public API cannot see
 
 A third thing that lives only on the App Store Connect website, after App
