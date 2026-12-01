@@ -19,8 +19,9 @@ private final class FakeClipboard: ClipboardSource {
     private(set) var readCount = 0
 
     /// Runs while `string()` is "suspended", so a test can land another
-    /// pasteboard operation in the middle of a read.
-    var duringRead: (() -> Void)?
+    /// pasteboard operation in the middle of a read. Asynchronous because
+    /// writing is: it reads the pasteboard before replacing it.
+    var duringRead: (() async -> Void)?
 
     /// Set before the read that should park. It parks there until
     /// `releaseTheRead()`, which is how a test gets a second read to arrive
@@ -42,7 +43,7 @@ private final class FakeClipboard: ClipboardSource {
         readCount += 1
         if let duringRead {
             self.duringRead = nil
-            duringRead()
+            await duringRead()
         }
         if holdsTheRead {
             holdsTheRead = false
@@ -126,18 +127,6 @@ struct ClipboardMonitorTests {
             onCapture: onCapture
         )
         return (clipboard, monitor)
-    }
-
-    /// Waits for something another task will do, rather than sleeping for a
-    /// guessed interval and hoping. Returns as soon as it is true.
-    private func until(
-        _ condition: () -> Bool,
-        within limit: Duration = .seconds(2)
-    ) async {
-        let deadline = ContinuousClock.now.advanced(by: limit)
-        while !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
     }
 
     @Test("captures nothing when the pasteboard has not changed")
@@ -235,7 +224,7 @@ struct ClipboardMonitorTests {
     func ignoresOwnWrite() async {
         var captured: [Clip] = []
         let (_, monitor) = makeMonitor { captured.append($0) }
-        monitor.write("pasted by Pastry")
+        await monitor.write("pasted by Pastry")
         await monitor.poll()
         #expect(captured.isEmpty)
     }
@@ -244,7 +233,7 @@ struct ClipboardMonitorTests {
     func capturesAfterOwnWrite() async {
         var captured: [Clip] = []
         let (clipboard, monitor) = makeMonitor { captured.append($0) }
-        monitor.write("pasted by Pastry")
+        await monitor.write("pasted by Pastry")
         await monitor.poll()
         clipboard.copy("typed by the user")
         await monitor.poll()
@@ -285,19 +274,25 @@ struct ClipboardMonitorTests {
     }
 
     /// Reading the pasteboard suspends, and choosing a menu row writes during
-    /// that window. Restoring the poll's older change count afterwards would
-    /// un-suppress the write and capture Pastry's own paste on the next cycle.
-    @Test("a write landing during a slow read keeps its suppression")
+    /// that window — so both things the write has to get right happen at
+    /// once. Pastry's own clip must not be captured: restoring the poll's
+    /// older change count afterwards would un-suppress it. And the clipping
+    /// being read must survive: it is about to be written over.
+    @Test("a write landing during a slow read keeps the copy, not its own clip")
     func writeDuringASlowReadKeepsSuppression() async {
         var captured: [Clip] = []
         let (clipboard, monitor) = makeMonitor { captured.append($0) }
         clipboard.copy("something the user copied")
-        clipboard.duringRead = { [monitor] in monitor.write("pasted by Pastry") }
+        clipboard.duringRead = { [monitor] in await monitor.write("pasted by Pastry") }
 
         await monitor.poll()
         await monitor.poll()
 
-        #expect(captured.isEmpty)
+        // Pastry's own clip is what must not be here. The user's copy is,
+        // captured by the write's own poll before the write replaced it —
+        // the poll that started this read is the one discarded, and the
+        // clipping survives it.
+        #expect(captured.map(\.text) == ["something the user copied"])
     }
 
     /// The old two-step contract — write, then suppress — could swallow a copy
@@ -306,10 +301,27 @@ struct ClipboardMonitorTests {
     func doesNotSwallowACopyRacingTheWrite() async {
         var captured: [Clip] = []
         let (clipboard, monitor) = makeMonitor { captured.append($0) }
-        monitor.write("pasted by Pastry")
+        await monitor.write("pasted by Pastry")
         clipboard.copy("user copied this a moment later")
         await monitor.poll()
         #expect(captured.map(\.text) == ["user copied this a moment later"])
+    }
+
+    /// A write destroys what is on the pasteboard. A change the loop has not
+    /// reached yet is therefore the last chance to read it, and moving the
+    /// high-water mark past it instead loses the clipping for good: the next
+    /// poll sees nothing new. Both of Pastry's writes come through here —
+    /// pasting a chosen clip, and Merge All.
+    @Test("a write does not swallow a change nobody polled yet")
+    func writeDoesNotSwallowAnUnpolledChange() async {
+        var captured: [Clip] = []
+        let (clipboard, monitor) = makeMonitor { captured.append($0) }
+
+        clipboard.copy("copied but not yet polled")
+        await monitor.write("something Pastry put on the pasteboard")
+        await monitor.poll()
+
+        #expect(captured.map(\.text) == ["copied but not yet polled"])
     }
 
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`

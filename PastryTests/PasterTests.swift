@@ -12,6 +12,14 @@ struct PasterTests {
         var trustRequests = 0
     }
 
+    /// Holds the paster its own write closure needs, which cannot capture it
+    /// directly: the closure is built first.
+    @MainActor
+    final class Box {
+        var paster: Paster?
+        var secondOutcome: PasteOutcome?
+    }
+
     private func makePaster(
         isTrusted: @escaping () -> Bool,
         recorder: Recorder,
@@ -50,11 +58,11 @@ struct PasterTests {
     /// makes something to paste; yielding focus and typing it into whatever
     /// window happens to be key is a different request.
     @Test("copying writes the text and stops there")
-    func copyWritesWithoutPasting() {
+    func copyWritesWithoutPasting() async {
         let recorder = Recorder()
         let paster = makePaster(isTrusted: { true }, recorder: recorder)
 
-        paster.copy("joined clippings")
+        await paster.copy("joined clippings")
 
         #expect(recorder.steps == ["write"])
         #expect(recorder.written == ["joined clippings"])
@@ -165,5 +173,43 @@ struct PasterTests {
         trusted = true
         #expect(await paster.paste("after") == .pasted)
         #expect(recorder.steps.contains("sendPaste"))
+    }
+
+    /// Writing suspends now: it reads the pasteboard first, so a clipping
+    /// nothing has captured yet is kept rather than written over. That puts a
+    /// suspension point before the paste has announced itself, and a second
+    /// paste arriving inside it must still be refused — otherwise both write,
+    /// and both type, which is the interleaving the guard exists to stop.
+    ///
+    /// The second paste is made from inside the first one's write, which is
+    /// what "inside the window" means here, and needs no timing to arrange.
+    @Test("refuses a second paste that arrives while the first is writing")
+    func refusesAPasteDuringTheWrite() async {
+        let recorder = Recorder()
+        let box = Box()
+        let paster = Paster(
+            write: { text in
+                recorder.steps.append("write")
+                recorder.written.append(text)
+                guard text == "A" else { return }
+                box.secondOutcome = await box.paster?.paste("B")
+            },
+            yieldFocus: { recorder.steps.append("yieldFocus") },
+            sendPaste: {
+                recorder.steps.append("sendPaste")
+                return true
+            },
+            isTrusted: { true },
+            requestTrust: { recorder.trustRequests += 1 },
+            delay: .zero
+        )
+        box.paster = paster
+
+        let first = await paster.paste("A")
+
+        #expect(first == .pasted)
+        #expect(box.secondOutcome == .alreadyPasting)
+        // B never even reached the pasteboard.
+        #expect(recorder.written == ["A"])
     }
 }

@@ -143,10 +143,24 @@ final class ClipboardMonitor {
 
     /// Puts text on the pasteboard without recording it again.
     ///
-    /// One call rather than "write, then remember to suppress": the change
-    /// count comes back from the write itself, so a copy the user makes in
-    /// between cannot be swallowed, and no caller can forget the second step.
-    func write(_ text: String) {
+    /// Polls first, because the write destroys what it replaces. A change the
+    /// loop has not reached yet is on the pasteboard and this is the last
+    /// moment it can be read: moving the high-water mark past it instead
+    /// loses the clipping for good, the next poll seeing nothing new. The
+    /// window is normally one interval, and longer when a read is slow.
+    ///
+    /// It costs nothing when there is nothing to catch up on, which is almost
+    /// always: with the change count unmoved `poll()` returns on it without
+    /// reading. The price of the other case is that the paste waits for that
+    /// read — the right way round, since the alternative is silently dropping
+    /// a clipping the user copied.
+    ///
+    /// Then one call rather than "write, then remember to suppress": the
+    /// change count comes back from the write itself, so a copy the user
+    /// makes between the two cannot be swallowed either, and no caller can
+    /// forget the second step.
+    func write(_ text: String) async {
+        await poll()
         lastChangeCount = source.write(text)
     }
 

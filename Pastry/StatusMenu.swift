@@ -18,7 +18,16 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     /// it a merge looks like nothing happened: the history gains a row whose
     /// label is the oldest clipping, because that is where the joined text
     /// starts, and ⌘V still pastes whatever was there before.
-    var onMerge: ((Clip) -> Void)?
+    var onMerge: ((Clip) async -> Void)?
+    /// Brings the history up to date, awaited before a merge reads it.
+    ///
+    /// Merging is the one action here that depends on the history being
+    /// current: it joins every clipping, and the pasteboard may hold one
+    /// nothing has captured yet — which the merge then puts its own text
+    /// over, so a clipping left uncaptured is lost as well as missing from
+    /// the join. What bringing it up to date involves is the clipboard's
+    /// business rather than the menu's, hence a closure.
+    var catchUpTheHistory: (() async -> Void)?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -277,8 +286,15 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         store.clear()
     }
 
+    /// A task because catching up reads the pasteboard, which suspends.
+    /// Nothing waits on the result: the menu has closed by now.
     @objc private func mergeAll() {
-        if let merged = store.merge() { onMerge?(merged) }
+        Task { [weak self] in
+            guard let self else { return }
+            await catchUpTheHistory?()
+            guard let merged = store.merge() else { return }
+            await onMerge?(merged)
+        }
     }
 
     @objc private func about() {

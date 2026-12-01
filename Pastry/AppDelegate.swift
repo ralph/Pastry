@@ -100,7 +100,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
-        statusMenu.onMerge = { [weak self] clip in self?.paster?.copy(clip.text) }
+        // Both halves of a merge want whatever is sitting on the pasteboard
+        // unpolled: it belongs in the joined text, and the merge is about to
+        // write over it. One poll before the join covers both — before the
+        // write alone would keep the clipping but still leave it out.
+        statusMenu.catchUpTheHistory = { [weak self] in await self?.monitor?.poll() }
+        statusMenu.onMerge = { [weak self] clip in await self?.paster?.copy(clip.text) }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -137,7 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
-        paster = Paster(write: { text in monitor.write(text) })
+        paster = Paster(write: { text in await monitor.write(text) })
     }
 
     /// How long to let activation settle before putting the menu back up.
