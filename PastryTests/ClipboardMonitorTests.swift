@@ -377,25 +377,38 @@ struct ClipboardMonitorTests {
     /// Driven from a task, and waited for by its effect rather than by
     /// awaiting the write: without the limit the write never returns, and
     /// this has to fail rather than hang the run.
+    ///
+    /// The limit is zero, so no wall-clock time is under test — only that the
+    /// limit is honoured at all. An earlier version gave it 50 ms and failed
+    /// on CI, where the whole suite shares one main actor and tests that take
+    /// no time here took three seconds there; 50 ms of sleep never got its
+    /// turn inside the wait below. The same reason `PasterTests` pastes with
+    /// `delay: .zero`.
     @Test("gives up on a catch-up read that never comes back")
     func writeGivesUpOnAStuckRead() async {
         var captured: [Clip] = []
-        let (clipboard, monitor) = makeMonitor(catchUpLimit: .milliseconds(50)) {
+        let (clipboard, monitor) = makeMonitor(catchUpLimit: .zero) {
             captured.append($0)
         }
         clipboard.copy("the read that never lands")
         clipboard.holdsTheRead = true
 
         let written = Task { await monitor.write("pasted by Pastry") }
-        // The copy took the count to 1; the write takes it to 2.
-        await until { clipboard.changeCount == 2 }
+        // The copy took the count to 1; the write takes it to 2. Generous,
+        // because this waits for a scheduling hop on a contended actor, not
+        // for a duration.
+        await until({ clipboard.changeCount == 2 }, within: .seconds(5))
 
         #expect(clipboard.changeCount == 2, "the write never happened: the catch-up did not give up")
         #expect(captured.isEmpty, "nothing could be captured: the read never returned")
 
-        // Let the abandoned read finish, so the task is not left parked.
+        // Let the abandoned read finish, so the task is not left parked —
+        // and check it lands into nothing, which is what makes abandoning it
+        // safe: its poll discards the result, the write having moved the
+        // change count on.
         clipboard.releaseTheRead()
         await written.value
+        #expect(captured.isEmpty, "the abandoned read captured something after the write")
     }
 
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`

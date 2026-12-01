@@ -166,13 +166,11 @@ final class ClipboardMonitor {
     /// so the second poll is that cycle. It also gives a producer that was
     /// slow to supply its data a second chance to be read.
     ///
-    /// When the first poll did catch up, the second costs one change-count
-    /// comparison and no read, which is the common case.
-    ///
     /// Then one call rather than "write, then remember to suppress": the
     /// change count comes back from the write itself, so a copy the user
     /// makes between the two cannot be swallowed either, and no caller can
     /// forget the second step.
+    ///
     /// And bounded, because a paste is waiting on it. A pasteboard read
     /// cannot be cancelled — `NSPasteboard.string(forType:)` is synchronous
     /// and ignores cancellation — so a provider that never answers would hold
@@ -190,32 +188,31 @@ final class ClipboardMonitor {
         lastChangeCount = source.write(text)
     }
 
-    private func catchUp() async {
-        await untilDone(within: catchUpLimit) { [weak self] in
-            await self?.poll()
-            await self?.poll()
-        }
-    }
-
-    /// Runs `work`, and stops waiting for it after `limit`.
+    /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
     ///
     /// A stream rather than a continuation: both arms can finish, and
-    /// resuming a continuation twice is a crash while a second yield to a
-    /// stream nobody is reading is simply dropped.
-    private func untilDone(
-        within limit: Duration,
-        _ work: @escaping @MainActor () async -> Void
-    ) async {
+    /// resuming a continuation twice is a crash, while a second yield to a
+    /// stream nobody is reading is simply dropped. Not a task group either —
+    /// one awaits its children on the way out, and the read is exactly the
+    /// child that will not come back.
+    private func catchUp() async {
+        // Read out here because the sleeping task is not main-actor isolated,
+        // the same reason `startPolling()` copies `interval`.
+        let limit = catchUpLimit
         let (finished, report) = AsyncStream<Void>.makeStream()
-        Task { @MainActor in
-            await work()
+        Task { @MainActor [weak self] in
+            await self?.poll()
+            await self?.poll()
             report.yield()
         }
-        Task {
+        let timer = Task {
             try? await Task.sleep(for: limit)
             report.yield()
         }
         for await _ in finished { break }
+        // Cancelled rather than left to finish: otherwise every paste leaves
+        // a task sleeping out the rest of the limit behind it.
+        timer.cancel()
         report.finish()
     }
 
