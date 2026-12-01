@@ -36,6 +36,10 @@ python3 tools/screenshots/compose.py history \
 `CFFIXED_USER_HOME` does, and it takes the preferences with it, so the demo
 instance cannot write to the real ones either.
 
+Note how little stands between that `--out` and the real history: one missing
+`$RIG`. So `history` refuses the real path outright, and refuses to replace
+any file that is already there without `--force`.
+
 ## 2. A backdrop
 
 ```bash
@@ -48,9 +52,11 @@ swiftc -O -o "$RIG/backdrop" tools/screenshots/backdrop.swift
 at 2x is 2940×1912. It has to be at least 2160×1350, because that is the region
 the finished 2880×1800 shot is scaled up from.
 
-The backdrop window sits just below the menu bar and above every ordinary
-window, so nothing of the user's is on screen while the capture is taken and
-nothing has to be closed first.
+The backdrop sits just below the menu bar and above every ordinary window, so
+nothing of the user's is on screen while the capture is taken and nothing has
+to be closed first. It covers **every** display, not only the one the shot is
+taken on: `screencapture` writes a file per display, so an uncovered second
+screen would be photographed along with everything on it.
 
 It also takes the whole screen and ignores the mouse, so while it is up there
 is nothing to click and nothing to drag it out of the way by. It therefore

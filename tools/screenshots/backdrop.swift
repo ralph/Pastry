@@ -40,7 +40,7 @@ app.setActivationPolicy(.accessory)
 final class Delegate: NSObject, NSApplicationDelegate {
     let image: NSImage
     let seconds: Double
-    var window: NSWindow?
+    var windows: [NSWindow] = []
 
     init(image: NSImage, seconds: Double) {
         self.image = image
@@ -48,7 +48,33 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let screen = NSScreen.main else { exit(1) }
+        // Every screen, not just the one the shot is taken on. A second
+        // display left uncovered goes on showing the user's windows, and
+        // `screencapture` writes a file per display, so that one would be
+        // photographed too.
+        guard !NSScreen.screens.isEmpty else { exit(1) }
+        for screen in NSScreen.screens {
+            windows.append(cover(screen))
+        }
+
+        // The deadline, so that a script which fails to kill this — or never
+        // reaches the line that would — cannot leave somebody staring at a
+        // screen they cannot use.
+        //
+        // On a thread of its own, and `exit` rather than `terminate`, because
+        // the main queue is the one thing that might be wedged: a deadline
+        // that needs the stuck thing to run is no deadline at all. Nothing
+        // here owns anything that needs unwinding — the window is the
+        // process.
+        let thread = Thread { [seconds] in
+            Thread.sleep(forTimeInterval: seconds)
+            exit(0)
+        }
+        thread.qualityOfService = .userInitiated
+        thread.start()
+    }
+
+    private func cover(_ screen: NSScreen) -> NSWindow {
         let window = NSWindow(
             contentRect: screen.frame,
             styleMask: [.borderless],
@@ -71,23 +97,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         window.contentView = view
         window.setFrame(screen.frame, display: true)
         window.orderFrontRegardless()
-        self.window = window
-
-        // The deadline, so that a script which fails to kill this — or never
-        // reaches the line that would — cannot leave somebody staring at a
-        // screen they cannot use.
-        //
-        // On a thread of its own, and `exit` rather than `terminate`, because
-        // the main queue is the one thing that might be wedged: a deadline
-        // that needs the stuck thing to run is no deadline at all. Nothing
-        // here owns anything that needs unwinding — the window is the
-        // process.
-        let thread = Thread { [seconds] in
-            Thread.sleep(forTimeInterval: seconds)
-            exit(0)
-        }
-        thread.qualityOfService = .userInitiated
-        thread.start()
+        return window
     }
 }
 
