@@ -33,6 +33,20 @@ protocol ClipboardSource {
 }
 
 struct SystemClipboard: ClipboardSource {
+    /// Where the read runs. One queue for every instance by default, so
+    /// "one pasteboard read at a time" is true of the whole process.
+    static let sharedReads = DispatchQueue(
+        label: "de.rvdh.Pastry.pasteboard-reads", qos: .userInitiated
+    )
+
+    private let reads: DispatchQueue
+
+    /// - Parameter reads: the queue the read is dispatched to. Injected for
+    ///   the test that pins it there; the app uses the shared one.
+    init(reads: DispatchQueue = SystemClipboard.sharedReads) {
+        self.reads = reads
+    }
+
     var changeCount: Int { NSPasteboard.general.changeCount }
 
     /// Asks the pasteboard directly rather than listing every type, which would
@@ -41,10 +55,31 @@ struct SystemClipboard: ClipboardSource {
         NSPasteboard.general.availableType(from: [.init(type)]) != nil
     }
 
+    /// On a queue of its own, not `Task.detached`.
+    ///
+    /// `NSPasteboard.string(forType:)` is synchronous and cannot be
+    /// cancelled, so a task running it holds its thread rather than
+    /// suspending. On the cooperative pool that is one of as many threads as
+    /// the machine has cores — and the poll loop starts another read every
+    /// interval for as long as there is a change it has not consumed. Against
+    /// an application that never answers, the pool is gone within seconds,
+    /// and then nothing in the process that needs it runs: the poll loop, the
+    /// debounced save, the paste, and the deadline in
+    /// `ClipboardMonitor.write(_:)` that is supposed to rescue the paste.
+    ///
+    /// Serial, which also bounds the pile-up: a read still waiting on a dead
+    /// provider stops the next one starting, so one stuck read costs one
+    /// thread and one queued successor rather than one thread per interval
+    /// for ever. The deadline is what keeps that from holding a paste up.
+    ///
+    /// Not cancellable, as before — awaiting a detached task's value was not
+    /// either. A read nobody wants any more finishes into nothing.
     func string() async -> String? {
-        await Task.detached(priority: .userInitiated) {
-            NSPasteboard.general.string(forType: .string)
-        }.value
+        await withCheckedContinuation { continuation in
+            reads.async {
+                continuation.resume(returning: NSPasteboard.general.string(forType: .string))
+            }
+        }
     }
 
     func write(_ text: String) -> Int {
