@@ -40,7 +40,6 @@ enum ClipChoice {
     /// - Returns: `.alreadyPasting` when a paste was already in flight and
     ///   this choice did nothing at all; otherwise the paste's own outcome.
     @MainActor
-    @discardableResult
     static func choose(
         _ clip: Clip,
         in store: ClipStore,
