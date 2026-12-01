@@ -191,7 +191,6 @@ final class BezelController: BezelPanelDelegate {
         case .tenNewer: selection.tenNewer()
         case .first: selection.first()
         case .last: selection.last()
-        case .jump(let index): selection.jump(to: index)
 
         case .paste:
             let clip = displayed

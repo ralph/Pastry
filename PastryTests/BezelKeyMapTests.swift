@@ -95,33 +95,18 @@ struct BezelKeyMapTests {
         #expect(action("K", keyCode: UInt16(kVK_ANSI_K), modifiers: held) == .newer)
     }
 
-    @Test("digits one to nine jump to that position")
-    func digitsJump() {
-        #expect(action("1", keyCode: UInt16(kVK_ANSI_1)) == .jump(0))
-        #expect(action("5", keyCode: UInt16(kVK_ANSI_5)) == .jump(4))
-        #expect(action("9", keyCode: UInt16(kVK_ANSI_9)) == .jump(8))
-    }
-
-    /// With shift held the number row reports punctuation — "!" for 1 — so
-    /// the digits are matched by key code.
-    @Test("the number row still jumps with the hotkey's modifiers held")
-    func digitsJumpWithModifiersHeld() {
+    /// The number row used to jump to one of the first ten clippings. The
+    /// bezel is walked with the hotkey's modifiers held, so those taps arrive
+    /// as ⇧⌘3, ⇧⌘4, ⇧⌘5 — the system's screenshot shortcuts, which win. The
+    /// digits now mean nothing here rather than meaning something that never
+    /// happens.
+    @Test("digits do nothing")
+    func digitsAreIgnored() {
         let held: NSEvent.ModifierFlags = [.command, .shift]
-        #expect(action("!", keyCode: UInt16(kVK_ANSI_1), modifiers: held) == .jump(0))
-        #expect(action("%", keyCode: UInt16(kVK_ANSI_5), modifiers: held) == .jump(4))
-        #expect(action(")", keyCode: UInt16(kVK_ANSI_0), modifiers: held) == .jump(9))
-    }
-
-    @Test("the keypad jumps too")
-    func keypadDigitsJump() {
-        #expect(action("1", keyCode: UInt16(kVK_ANSI_Keypad1)) == .jump(0))
-        #expect(action("0", keyCode: UInt16(kVK_ANSI_Keypad0)) == .jump(9))
-    }
-
-    /// Zero is the tenth, not the first — it sits after 9 on the keyboard.
-    @Test("zero jumps to the tenth clip")
-    func zeroJumpsToTenth() {
-        #expect(action("0", keyCode: UInt16(kVK_ANSI_0)) == .jump(9))
+        #expect(action("1", keyCode: UInt16(kVK_ANSI_1)) == .ignored)
+        #expect(action("0", keyCode: UInt16(kVK_ANSI_0)) == .ignored)
+        #expect(action("#", keyCode: UInt16(kVK_ANSI_3), modifiers: held) == .ignored)
+        #expect(action("1", keyCode: UInt16(kVK_ANSI_Keypad1)) == .ignored)
     }
 
     @Test("home and end go to the ends")
@@ -168,7 +153,7 @@ struct BezelKeyMapTests {
     }
 
     /// With the hotkey's shift held the comma key reports "<", which is why
-    /// it is matched by key code like the digits.
+    /// it is matched by key code rather than by the character.
     @Test("command-comma still works with the hotkey's modifiers held")
     func commandCommaWithModifiersHeld() {
         #expect(

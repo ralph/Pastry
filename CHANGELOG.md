@@ -5,13 +5,18 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## 0.2.0 — 2026-12-01
 
-One feature fewer, and a paste that goes where you meant it.
+Two fewer ways to do things, and a paste that goes where you meant it.
 
 - **Merge All is gone.** It joined the whole history into one clipping. It
   came over from Flycut rather than being wanted, and went unused: what it
   cost was a menu row, a string in two languages, and — being the one other
   thing that wrote to the pasteboard — a share of the care that keeps writes
   from treading on one another. The rewrite exists to make the app smaller.
+- **The number keys are gone from the bezel.** They jumped to one of the
+  first ten clippings, but the bezel is walked with the hotkey's modifiers
+  held — so tapping 3, 4 or 5 asked macOS for a screenshot instead, because
+  the system's shortcut wins. The arrows, `j` and `k`, Home, End and the page
+  keys reach every clipping without it.
 - A clipping is no longer pasted into the wrong application. Choosing one can
   wait a moment while Pastry reads the clipboard first, and if you gave up
   waiting and switched to something else, the keystroke landed there. It is

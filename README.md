@@ -29,7 +29,6 @@ combination is yours to change.
 | --- | --- |
 | ↓ → `j`, or the hotkey's key again | an older clipping |
 | ↑ ← `k` | a newer one |
-| `1`–`9`, `0` | jump to the first ten (`0` is the tenth) |
 | Home / End | the newest / the oldest |
 | Page Up / Page Down | ten at a time |
 | Return | paste the clipping shown |
@@ -37,7 +36,7 @@ combination is yours to change.
 | Escape, or clicking elsewhere | dismiss without pasting |
 | ⌘, | open Settings |
 
-The number keys work from the keypad too, as do Enter and forward delete.
+Enter and forward delete work too.
 
 **Keeps the history across launches**, in
 `~/Library/Application Support/Pastry/history.json`, in a directory only you

@@ -9,8 +9,6 @@ enum BezelAction: Equatable {
     case tenNewer
     case first
     case last
-    /// Zero-based, so the `1` key is `.jump(0)`.
-    case jump(Int)
     case paste
     case delete
     case cancel
@@ -55,19 +53,14 @@ enum BezelKeyMap {
         default: break
         }
 
-        // The keys below are matched by key code, not by the character the
-        // event carries, because the bezel is used with the hotkey's
-        // modifiers held: charactersIgnoringModifiers applies Shift, so while
-        // the user holds ⌘⇧ the 1 key reports "!" and would match nothing.
-        // Key codes are physical positions, the same layout dependence
-        // already recorded for the paste keystroke in the design spec.
-        if let digit = digit(forKeyCode: keyCode) {
-            // Zero is the tenth clip, not the first: it sits after 9 on the
-            // row.
-            return .jump(digit == 0 ? 9 : digit - 1)
-        }
+        // The number row used to jump to one of the first ten clippings.
+        // It is gone: the bezel is walked with the hotkey's modifiers held,
+        // so those taps arrive as ⇧⌘3, ⇧⌘4, ⇧⌘5 — which are how macOS takes
+        // a screenshot. A shortcut that fires the system's instead of its own
+        // is worse than no shortcut, and the arrows, j/k, Home, End and the
+        // page keys already reach every clipping.
 
-        // Lowercased for the same reason: with shift held, j arrives as "J".
+        // Lowercased because with shift held, j arrives as "J".
         guard let character else { return .ignored }
         switch character.lowercased() {
         case "j": return .older
@@ -75,18 +68,4 @@ enum BezelKeyMap {
         default: return .ignored
         }
     }
-
-    /// The number on a key, from the number row or the keypad.
-    private static func digit(forKeyCode keyCode: UInt16) -> Int? {
-        digitsByKeyCode[Int(keyCode)]
-    }
-
-    private static let digitsByKeyCode: [Int: Int] = [
-        kVK_ANSI_0: 0, kVK_ANSI_1: 1, kVK_ANSI_2: 2, kVK_ANSI_3: 3, kVK_ANSI_4: 4,
-        kVK_ANSI_5: 5, kVK_ANSI_6: 6, kVK_ANSI_7: 7, kVK_ANSI_8: 8, kVK_ANSI_9: 9,
-        kVK_ANSI_Keypad0: 0, kVK_ANSI_Keypad1: 1, kVK_ANSI_Keypad2: 2,
-        kVK_ANSI_Keypad3: 3, kVK_ANSI_Keypad4: 4, kVK_ANSI_Keypad5: 5,
-        kVK_ANSI_Keypad6: 6, kVK_ANSI_Keypad7: 7, kVK_ANSI_Keypad8: 8,
-        kVK_ANSI_Keypad9: 9,
-    ]
 }
