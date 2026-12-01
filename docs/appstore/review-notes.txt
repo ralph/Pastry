@@ -55,8 +55,9 @@ leaves the Mac.
 Clippings an application marks as concealed -- password fields, mostly -- are
 skipped and never stored.
 
-The app behaves identically in every region. It is English-only and has no
-regional content, pricing or feature differences.
+The app behaves identically in every region. It is available in English and
+German and follows whichever language macOS is set to, with no regional
+content, pricing or feature differences.
 
 NOT A REGULATED INDUSTRY, NO THIRD-PARTY MATERIAL
 

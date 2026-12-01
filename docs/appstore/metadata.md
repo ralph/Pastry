@@ -10,9 +10,10 @@ submission.
 | --- | --- |
 | App ID | `6833662343` |
 | Bundle ID record | `TVTSP57476` (`de.rvdh.Pastry`, team `89S4HZY343`) |
-| State | `WAITING_FOR_REVIEW` since 2026-11-19 |
-| Review submission | `e8374a51-5697-4e24-be56-bd630ecb04cf` |
-| Previous submission | `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, rejected 2026-11-13 under Guideline 2.1, cancelled 2026-11-19 |
+| State | `WAITING_FOR_REVIEW` since 2026-12-01 |
+| Review submission | `472f0599-47a5-4d15-969e-fca2a7fce1d3`, submitted 2026-12-01 |
+| Previous submissions | `e8374a51-5697-4e24-be56-bd630ecb04cf`, submitted 2026-11-19 and cancelled 2026-12-01 to resubmit with German; `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, submitted 2026-11-12 and rejected 2026-11-13 under Guideline 2.1 |
+| Version record | `4b36da2c-8b65-4331-92db-22165befc675` — there is exactly one, reused and edited for each version rather than created afresh, which is why the id in the `review details-create` example below keeps working |
 
 ---
 
@@ -24,9 +25,9 @@ submission.
 | Subtitle (30) | `Clipboard history, instantly` |
 | Bundle ID | `de.rvdh.Pastry` |
 | SKU | `pastry` |
-| Primary language | English (U.S.) |
-| Version | `0.1.1` |
-| Build | `12.1`, attached |
+| Primary language | English (U.S.), with German alongside it — see [metadata-de.md](metadata-de.md) |
+| Version | `0.1.2` |
+| Build | `5`, attached |
 | Release type | `AFTER_APPROVAL` — ships itself once review passes |
 | Price | Free, all territories, available in new territories |
 | Copyright | `2026 Ralph von der Heyden` |
@@ -138,6 +139,18 @@ REQUIREMENTS
 
 macOS 26 or later. Pasting into other applications uses macOS Accessibility, which you grant once when Pastry first asks. Without it, choosing a clipping still puts it on your clipboard — you just press ⌘V yourself.
 ```
+
+## Localizations
+
+| Locale | Where its copy lives |
+| --- | --- |
+| English (U.S.) | this document |
+| German | [metadata-de.md](metadata-de.md) |
+
+German is not on the record yet: 0.1.2 is localized in the app but English-only
+on the store. Adding it needs more than text — screenshots are per-locale and
+are not inherited, so a German set has to be captured from a German system
+language. `metadata-de.md` lists the rest.
 
 ## URLs
 
@@ -360,20 +373,26 @@ an existing record — pass `--if-exists update` to change one.
 
 ## What's New
 
-**It cannot be set at all, and that is correct.** Apple returns `Attribute
-'whatsNew' cannot be edited at this time`, and it still does with build `12.1`
-attached — so the earlier guess here, that a build would unlock it, was wrong.
-The field exists to tell people what changed since the version they already
-have, and for a first release there is no such version. App Store Connect does
-not show the field for one.
+**It could not be set for the first release, and that was correct.** Apple
+returned `Attribute 'whatsNew' cannot be edited at this time`, and still did
+with a build attached — so the earlier guess here, that a build would unlock
+it, was wrong. The field exists to tell people what changed since the version
+they already have, and for a first release there is no such version. App Store
+Connect does not show the field for one, and the
+`metadata.required.whats_new` warning from `asc validate` could not be cleared.
 
-So the `metadata.required.whats_new` warning from `asc validate` cannot be
-cleared and does not need to be. It will become real for 0.2.0, which is when
-the text matters:
+That changes with the next version, which is an update and therefore has one.
+English:
 
 ```
-The first release of Pastry.   ← for whatever the second version turns out to be
+Merge All is gone. It joined your whole history into one clipping. It came over from Flycut rather than being wanted, and went unused.
+
+Two ways a clipping could go missing are fixed. Anything you copied in the moment before Pastry wrote to the clipboard was lost instead of kept. And pasting the oldest clipping from a full history dropped it from the list instead of moving it to the top.
 ```
+
+German is in [metadata-de.md](metadata-de.md). The version number is not
+decided here: this document has long assumed `0.2.0`, which a feature removal
+argues for, but `CHANGELOG.md` still calls it Unreleased.
 
 ## What `asc validate` still reports
 
