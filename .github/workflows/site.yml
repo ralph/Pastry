@@ -164,6 +164,12 @@ jobs:
         with:
           path: site
 
+      # Deploying can lose a race with its own upload. Seen once: the
+      # artifact finalized at :10.80, this step asked for it at :11.45 and
+      # was told "Found 0 artifact(s)", because the metadata API had not
+      # caught up with the blob. The step's own error says to re-run later,
+      # and re-running the failed job is the whole fix — nothing here is
+      # wrong, so do not go looking.
       - name: Deploy
         id: deployment
         if: steps.pages.outputs.enabled == 'true'
