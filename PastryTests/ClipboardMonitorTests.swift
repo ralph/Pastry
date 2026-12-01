@@ -113,7 +113,10 @@ struct ClipboardMonitorTests {
     private func makeMonitor(
         app: SourceApp? = SourceApp(name: "Safari", bundleURL: nil),
         interval: Duration = .milliseconds(500),
-        catchUpLimit: Duration = .seconds(3),
+        // Out of reach by default. The limit is not what most of these
+        // tests are about, and 234 of them share one main actor — a test
+        // that raced a real deadline would flake rather than fail.
+        catchUpLimit: Duration = .seconds(60),
         screens: FakeScreens = FakeScreens(),
         onCapture: @escaping (Clip) -> Void
     ) -> (FakeClipboard, ClipboardMonitor) {
@@ -400,15 +403,16 @@ struct ClipboardMonitorTests {
         await until({ clipboard.changeCount == 2 }, within: .seconds(5))
 
         #expect(clipboard.changeCount == 2, "the write never happened: the catch-up did not give up")
+        #expect(clipboard.readCount == 1, "the catch-up never got as far as reading")
         #expect(captured.isEmpty, "nothing could be captured: the read never returned")
 
-        // Let the abandoned read finish, so the task is not left parked —
-        // and check it lands into nothing, which is what makes abandoning it
-        // safe: its poll discards the result, the write having moved the
-        // change count on.
+        // Let the abandoned read finish rather than leaving it parked. What
+        // it does on resuming is deliberately not asserted here: `write` has
+        // already returned, so awaiting the task below does not wait for the
+        // read. That a resumed read lands into nothing is the change-count
+        // guard's doing, and `dropsAReadOvertakenByACopy` is what pins it.
         clipboard.releaseTheRead()
         await written.value
-        #expect(captured.isEmpty, "the abandoned read captured something after the write")
     }
 
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`

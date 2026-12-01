@@ -190,14 +190,39 @@ final class ClipboardMonitor {
 
     /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
     ///
+    /// Returns at once when the pasteboard holds nothing unseen, which is
+    /// almost every paste. That is not for speed: the race below reaches the
+    /// write a turn of the main actor later than the change count it last
+    /// looked at, and a copy landing inside that turn would be written over
+    /// and lost — the very thing `write(_:)` exists to prevent. With no read
+    /// to bound there is no reason to open that gap at all. It stays open in
+    /// the case that does read, where it is a fraction of a wait that already
+    /// involves one.
+    ///
     /// A stream rather than a continuation: both arms can finish, and
     /// resuming a continuation twice is a crash, while a second yield to a
-    /// stream nobody is reading is simply dropped. Not a task group either —
-    /// one awaits its children on the way out, and the read is exactly the
-    /// child that will not come back.
+    /// stream nobody is reading is dropped. It leans on `makeStream`'s
+    /// default unbounded buffering, because both arms can yield before the
+    /// loop starts iterating and only unbounded buffering promises the first
+    /// yield survives. A `bufferingPolicy` that dropped it would hang the
+    /// write for ever — this bug, reintroduced by a tidy-up.
+    ///
+    /// Not a task group either: a group awaits its children on the way out,
+    /// and the read is exactly the child that will not come back.
+    ///
+    /// Cancelling the task that called this ends the wait early, an
+    /// `AsyncStream` terminating on consumer cancellation, and the write
+    /// would then go ahead with no catch-up at all. Nothing cancels it today
+    /// — the only path here is the unretained `Task` in
+    /// `AppDelegate.choose` — so anything that starts holding on to that task
+    /// has to deal with this.
     private func catchUp() async {
-        // Read out here because the sleeping task is not main-actor isolated,
-        // the same reason `startPolling()` copies `interval`.
+        guard source.changeCount != lastChangeCount else { return }
+
+        // Copied out so the timer does not capture self. It inherits the main
+        // actor regardless, which makes the limit "that long, plus however
+        // long the actor stays busy" rather than a hard bound — checked with
+        // MainActor.assertIsolated, not assumed.
         let limit = catchUpLimit
         let (finished, report) = AsyncStream<Void>.makeStream()
         Task { @MainActor [weak self] in
