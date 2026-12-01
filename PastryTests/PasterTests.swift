@@ -46,6 +46,21 @@ struct PasterTests {
         #expect(recorder.written == ["hello"])
     }
 
+    /// `copy(_:)` is the first half of a paste and nothing more. Merging
+    /// makes something to paste; yielding focus and typing it into whatever
+    /// window happens to be key is a different request.
+    @Test("copying writes the text and stops there")
+    func copyWritesWithoutPasting() {
+        let recorder = Recorder()
+        let paster = makePaster(isTrusted: { true }, recorder: recorder)
+
+        paster.copy("joined clippings")
+
+        #expect(recorder.steps == ["write"])
+        #expect(recorder.written == ["joined clippings"])
+        #expect(recorder.trustRequests == 0)
+    }
+
     @Test("does not ask for permission it already has")
     func doesNotPromptWhenTrusted() async {
         let recorder = Recorder()

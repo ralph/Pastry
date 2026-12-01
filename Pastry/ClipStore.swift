@@ -143,12 +143,8 @@ final class ClipStore {
     @discardableResult
     func merge() -> Clip? {
         guard clips.count > 1 else { return nil }
-        let merged = Clip(
-            text: clips.reversed().map(\.text).joined(separator: "\n"),
-            appName: "Pastry",
-            appBundleURL: nil,
-            date: Date()
-        )
+        let text = clips.reversed().map(\.text).joined(separator: "\n")
+        let merged = Clip(text: text, appName: "Pastry", appBundleURL: nil, date: Date())
         add(merged)
         return merged
     }

@@ -278,8 +278,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     }
 
     @objc private func mergeAll() {
-        guard let merged = store.merge() else { return }
-        onMerge?(merged)
+        if let merged = store.merge() { onMerge?(merged) }
     }
 
     @objc private func about() {

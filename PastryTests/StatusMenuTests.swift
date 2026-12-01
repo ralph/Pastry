@@ -150,9 +150,7 @@ struct StatusMenuTests {
         #expect(clipRows(menu).count == 3)
     }
 
-    /// A merge the user cannot paste looks like nothing happened: the row it
-    /// adds is labelled with the oldest clipping, because that is where the
-    /// joined text starts, so the menu alone gives no sign of it.
+    /// Why the callback exists at all: see `StatusMenu.onMerge`.
     @Test("merging hands the joined clip over for the pasteboard")
     func mergeReportsTheJoinedClip() throws {
         var merged: [String] = []
