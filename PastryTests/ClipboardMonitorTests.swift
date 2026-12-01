@@ -51,6 +51,40 @@ private final class FakeClipboard: ClipboardSource {
     }
 }
 
+/// The displays, driven by the test instead of by the system.
+@MainActor
+private final class FakeScreens: ScreenSleep {
+    private var onSleep: (@MainActor () -> Void)?
+    private var onWake: (@MainActor () -> Void)?
+
+    /// Set before `start()` to begin with the screens already dark; kept in
+    /// step by `sleep()` and `wake()` after that.
+    var areAsleep = false
+
+    func watch(
+        onSleep: @escaping @Sendable @MainActor () -> Void,
+        onWake: @escaping @Sendable @MainActor () -> Void
+    ) {
+        self.onSleep = onSleep
+        self.onWake = onWake
+    }
+
+    func stopWatching() {
+        onSleep = nil
+        onWake = nil
+    }
+
+    func sleep() {
+        areAsleep = true
+        onSleep?()
+    }
+
+    func wake() {
+        areAsleep = false
+        onWake?()
+    }
+}
+
 @Suite("ClipboardMonitor")
 @MainActor
 struct ClipboardMonitorTests {
@@ -58,6 +92,8 @@ struct ClipboardMonitorTests {
 
     private func makeMonitor(
         app: SourceApp? = SourceApp(name: "Safari", bundleURL: nil),
+        interval: Duration = .milliseconds(500),
+        screens: FakeScreens = FakeScreens(),
         onCapture: @escaping (Clip) -> Void
     ) -> (FakeClipboard, ClipboardMonitor) {
         let clipboard = FakeClipboard()
@@ -65,6 +101,8 @@ struct ClipboardMonitorTests {
             source: clipboard,
             frontmostApp: { app },
             now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            interval: interval,
+            screens: screens,
             onCapture: onCapture
         )
         return (clipboard, monitor)
@@ -240,5 +278,152 @@ struct ClipboardMonitorTests {
         clipboard.copy("user copied this a moment later")
         await monitor.poll()
         #expect(captured.map(\.text) == ["user copied this a moment later"])
+    }
+
+    // MARK: - Sleeping with the displays
+
+    /// Waits for something the poll loop will do, rather than sleeping for a
+    /// guessed interval and hoping. Returns as soon as it is true.
+    private func until(
+        _ condition: () -> Bool,
+        within limit: Duration = .seconds(2)
+    ) async {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("stops polling while the displays are asleep")
+    func pausesWhileTheScreensSleep() {
+        let screens = FakeScreens()
+        let (_, monitor) = makeMonitor(screens: screens) { _ in }
+        monitor.start()
+        defer { monitor.stop() }
+
+        #expect(monitor.isPolling)
+
+        screens.sleep()
+        #expect(!monitor.isPolling)
+
+        screens.wake()
+        #expect(monitor.isPolling)
+    }
+
+    /// Watching only ever reports the next change, so a monitor started while
+    /// the displays are already dark has no sleep notification coming: it has
+    /// to ask, or it polls through the whole stretch it exists to sit out.
+    @Test("does not start polling into a dark screen")
+    func startingWhileAlreadyAsleep() {
+        let screens = FakeScreens()
+        screens.areAsleep = true
+        let (_, monitor) = makeMonitor(screens: screens) { _ in }
+
+        monitor.start()
+        defer { monitor.stop() }
+
+        #expect(!monitor.isPolling)
+
+        screens.wake()
+        #expect(monitor.isPolling)
+    }
+
+    /// Starting an already-started monitor does nothing, and the pause is no
+    /// exception: the displays own whether it is polling, so a second
+    /// `start()` while they are dark must not override them.
+    @Test("a second start while the displays are asleep changes nothing")
+    func startingAgainWhileAsleep() {
+        let screens = FakeScreens()
+        let (_, monitor) = makeMonitor(screens: screens) { _ in }
+        monitor.start()
+        defer { monitor.stop() }
+        screens.sleep()
+
+        monitor.start()
+
+        #expect(!monitor.isPolling)
+    }
+
+    /// Stopping is the owner's decision and outlasts the screens: a monitor
+    /// stopped while they were dark must not come back on when they wake.
+    @Test("stays stopped through a wake")
+    func stopOutlastsAWake() {
+        let screens = FakeScreens()
+        let (_, monitor) = makeMonitor(screens: screens) { _ in }
+        monitor.start()
+        screens.sleep()
+
+        monitor.stop()
+        screens.wake()
+
+        #expect(!monitor.isPolling)
+    }
+
+    /// The cost of the pause. What is on the pasteboard when the screens come
+    /// back still arrives — that is `wakingPollsAtOnce`.
+    @Test("captures nothing while the displays are asleep")
+    func capturesNothingWhileAsleep() async {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        // Short enough that "nothing happened" below means a dozen polls did
+        // not happen, rather than that one was not due yet.
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        screens.sleep()
+        clipboard.copy("copied while the screen was off")
+        try? await Task.sleep(for: .milliseconds(120))
+
+        #expect(captured.isEmpty)
+    }
+
+    /// Waking polls at once rather than an interval later — see
+    /// `startPolling` for why that matters to the bezel.
+    @Test("polls the moment the displays wake, not an interval later")
+    func wakingPollsAtOnce() async {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        // A minute, so nothing but an immediate poll can satisfy this.
+        let (clipboard, monitor) = makeMonitor(interval: .seconds(60), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        screens.sleep()
+        clipboard.copy("waiting on the pasteboard")
+        screens.wake()
+
+        await until { !captured.isEmpty }
+        #expect(captured.map(\.text) == ["waiting on the pasteboard"])
+    }
+
+    /// A copy landing in the same moment as the sleep is not dropped — see
+    /// `stopPolling`.
+    ///
+    /// The read has to be the poll loop's own, because the loop's task is what
+    /// the pause cancels. Driving `poll()` from the test instead would prove
+    /// nothing: that call runs in the test's task, which nothing cancels, so
+    /// the clip would land however cancellation-aware `poll()` became.
+    @Test("keeps a capture that was already reading when the screens slept")
+    func sleepKeepsAReadInFlight() async {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        // The displays sleep while the loop is inside `source.string()`.
+        clipboard.duringRead = { screens.sleep() }
+        clipboard.copy("copied as the screen went off")
+
+        await until { !captured.isEmpty }
+        #expect(!monitor.isPolling)
+        #expect(captured.map(\.text) == ["copied as the screen went off"])
     }
 }

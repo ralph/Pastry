@@ -23,49 +23,120 @@ final class ClipboardMonitor {
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
+    private let screens: any ScreenSleep
+    /// Whether the owner wants this monitor running, which is not the same as
+    /// whether it is polling: the displays going to sleep pauses the loop
+    /// without stopping the monitor.
+    private var isStarted = false
+
+    /// Whether the poll loop is live — false between the displays sleeping and
+    /// waking, and before `start()` or after `stop()`.
+    var isPolling: Bool { pollTask != nil }
 
     init(
         source: ClipboardSource,
         frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
         now: @escaping () -> Date = Date.init,
         interval: Duration = .milliseconds(500),
+        screens: any ScreenSleep = SystemScreenSleep(),
         onCapture: @escaping (Clip) -> Void
     ) {
         self.source = source
         self.frontmostApp = frontmostApp
         self.now = now
         self.interval = interval
+        self.screens = screens
         self.onCapture = onCapture
         self.lastChangeCount = source.changeCount
     }
 
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        // Watching first, so a wake between these two lines is still heard.
+        watchTheScreens()
+        // Starting into a dark screen: the sleep that put it out has already
+        // been and gone, so there is no notification coming to pause on and
+        // asking is the only way to know. Without this the monitor would poll
+        // through exactly the stretch it exists to sit out.
+        guard !screens.areAsleep else {
+            Log.clipboard.info("displays already asleep, not watching yet")
+            return
+        }
+        startPolling()
+    }
+
+    func stop() {
+        isStarted = false
+        stopPolling()
+        screens.stopWatching()
+    }
+
+    /// Pauses the loop while the displays are asleep.
+    ///
+    /// An idle app should be idle. Nobody is there to ask for a clipping and
+    /// the pasteboard rarely changes, so for a menu-bar app that runs for
+    /// weeks this is the one stretch of polling that buys nothing.
+    ///
+    /// What it costs is the clips copied in between. On wake the monitor
+    /// compares the change count and takes whatever is on the pasteboard
+    /// then, so the current contents still arrive — only the values in
+    /// between are gone, which for a dark screen is close to hypothetical.
+    ///
+    /// No "is it still started" guard on waking: `stop()` stops the watch, so
+    /// a monitor stopped while the screens were dark is not there to be woken.
+    private func watchTheScreens() {
+        screens.watch(
+            onSleep: { [weak self] in
+                guard let self else { return }
+                stopPolling()
+                // Logged because the pause is otherwise invisible: the only
+                // sign of it is a clip that was never captured.
+                Log.clipboard.info("displays asleep, pausing the watch")
+            },
+            onWake: { [weak self] in
+                guard let self else { return }
+                startPolling()
+                Log.clipboard.info("displays awake, watching again")
+            }
+        )
+    }
+
+    private func startPolling() {
         guard pollTask == nil else { return }
         let interval = interval
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                // Tolerance lets the kernel coalesce these wakeups with others;
-                // this process is otherwise idle all day. A cancelled sleep
-                // ends the loop here: swallowing the error would let one more
-                // poll run after stop() returned.
+                // Dropped without stop() being called: end the loop rather
+                // than poll a monitor nobody owns any more.
+                guard let self else { return }
+                // Polls before it sleeps, so resuming after the displays wake
+                // reads the pasteboard at once rather than an interval later.
+                // The hotkey goes on working while they are dark, so the
+                // bezel can be summoned in the same moment they come back,
+                // and it must not open on a history missing the clip that is
+                // sitting on the pasteboard. At launch this first poll finds
+                // nothing, the change count having been read in init.
+                await self.poll()
+                // Tolerance lets the kernel coalesce these wakeups with
+                // others; this process is otherwise idle all day. A cancelled
+                // sleep ends the loop here: swallowing the error would let
+                // one more poll run after stop() returned. A sleep that
+                // finished before stop() was called cannot be made to throw
+                // retroactively, which is what the loop condition is for.
                 do {
                     try await Task.sleep(for: interval, tolerance: .milliseconds(100))
                 } catch {
                     return
                 }
-                // A sleep that finished before stop() was called cannot be
-                // made to throw retroactively, so check again here: otherwise
-                // one poll still runs after stop() returned.
-                if Task.isCancelled { return }
-                // Dropped without stop() being called: end the loop rather
-                // than poll a monitor nobody owns any more.
-                guard let self else { return }
-                await self.poll()
             }
         }
     }
 
-    func stop() {
+    /// Ends the loop without giving up the monitor: `poll()` is deliberately
+    /// not cancellation-aware, so a read already in flight finishes and its
+    /// clip still lands.
+    private func stopPolling() {
         pollTask?.cancel()
         pollTask = nil
     }
