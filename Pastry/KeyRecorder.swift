@@ -67,6 +67,25 @@ final class KeyRecorderView: NSButton {
         return super.resignFirstResponder()
     }
 
+    /// Resigns on the way out, while that is still possible.
+    ///
+    /// AppKit drops a departing view as first responder without telling it:
+    /// `resignFirstResponder()` is not called on a view pulled out of its
+    /// window, so a recording left running by switching to the other
+    /// settings tab had nothing to end it, and the button came back lit and
+    /// still reading "press a combination". Here the view still has its
+    /// window and is still that window's first responder, so the resignation
+    /// AppKit omits can simply be made to happen — which keeps "recording
+    /// ends" in `resignFirstResponder()`, the one place that owns it.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        // Leaving this window, whether or not another one is waiting. Only
+        // this view's own turn as first responder is given up: anything else
+        // the window has focused is none of the recorder's business.
+        guard newWindow !== window, window?.firstResponder === self else { return }
+        window?.makeFirstResponder(nil)
+    }
+
     /// Watches keys for as long as the recorder has a window.
     ///
     /// A local monitor rather than `keyDown`, because by the time an event
@@ -82,13 +101,6 @@ final class KeyRecorderView: NSButton {
         super.viewDidMoveToWindow()
         guard window != nil else {
             stopMonitoring()
-            // Leaving the window ends the recording, and nothing else says
-            // so: AppKit does not call `resignFirstResponder` on a view it
-            // pulls out of its window. Without this, switching to the other
-            // settings tab and back hands the same view straight back, lit
-            // and still reading "press a combination" while the monitor that
-            // would have heard one is gone.
-            isRecording = false
             return
         }
         guard monitor == nil else { return }

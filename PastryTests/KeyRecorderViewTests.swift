@@ -5,39 +5,48 @@ import Testing
 @Suite("KeyRecorderView")
 @MainActor
 struct KeyRecorderViewTests {
-    /// A window the recorder can be first responder in. Off screen on purpose:
-    /// first responder and the view/window callbacks do not need a visible
-    /// window, and a visible one would steal focus from whatever is running
-    /// the tests.
-    private func makeWindow() -> NSWindow {
-        NSWindow(
+    /// What the recorder shows when it is not listening. Any string would
+    /// do — the recorder is handed a title and never reads a combination —
+    /// so one copy keeps the expectations from drifting from the input.
+    private let combinationTitle = "⇧⌘V"
+
+    /// A recorder in a window it can be first responder in.
+    ///
+    /// Off screen and deferred on purpose: first responder and the
+    /// view/window callbacks need neither a visible window nor a window
+    /// device, and a visible one would steal focus from whatever is running
+    /// the tests. The window comes back because a view does not retain its
+    /// own, and because `NSApp` holds on to every window that is not closed.
+    private func makeRecorder() -> (NSWindow, KeyRecorderView) {
+        let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
             styleMask: [.titled],
             backing: .buffered,
-            defer: false
+            defer: true
         )
-    }
-
-    private func makeRecorder(in window: NSWindow) -> KeyRecorderView {
+        // A window built this way still releases itself when closed, which
+        // under ARC is one release too many and takes the test process with
+        // it. The close below is only to get it out of `NSApp`'s list.
+        window.isReleasedWhenClosed = false
         let recorder = KeyRecorderView()
-        recorder.combinationTitle = "⇧⌘V"
+        recorder.combinationTitle = combinationTitle
         window.contentView?.addSubview(recorder)
-        return recorder
+        return (window, recorder)
     }
 
     @Test("shows the combination until it is asked to listen")
     func idleTitle() {
-        let window = makeWindow()
-        let recorder = makeRecorder(in: window)
+        let (window, recorder) = makeRecorder()
+        defer { window.close() }
 
-        #expect(recorder.title == "⇧⌘V")
+        #expect(recorder.title == combinationTitle)
         #expect(recorder.state == .off)
     }
 
     @Test("says it is listening once it is first responder")
     func recordingTitle() {
-        let window = makeWindow()
-        let recorder = makeRecorder(in: window)
+        let (window, recorder) = makeRecorder()
+        defer { window.close() }
 
         window.makeFirstResponder(recorder)
 
@@ -47,19 +56,19 @@ struct KeyRecorderViewTests {
 
     /// The regression this suite exists for.
     ///
-    /// Leaving the Hotkeys tab takes the recorder out of the window, which
-    /// stops the event monitor. AppKit does not call `resignFirstResponder`
-    /// on a view pulled out of its window, so nothing else puts the button
+    /// Leaving the Hotkeys tab takes the recorder out of the window. AppKit
+    /// does not call `resignFirstResponder` on a view it pulls out, so until
+    /// the recorder resigned on its own way out, nothing put the button
     /// back: it kept saying "press a combination" while listening to nothing.
     @Test("stops saying it is listening when it leaves the window")
     func leavingTheWindow() {
-        let window = makeWindow()
-        let recorder = makeRecorder(in: window)
+        let (window, recorder) = makeRecorder()
+        defer { window.close() }
         window.makeFirstResponder(recorder)
 
         recorder.removeFromSuperview()
 
-        #expect(recorder.title == "⇧⌘V")
+        #expect(recorder.title == combinationTitle)
         #expect(recorder.state == .off)
     }
 
@@ -68,28 +77,49 @@ struct KeyRecorderViewTests {
     /// there to show.
     @Test("comes back idle when the tab returns")
     func returningToTheWindow() {
-        let window = makeWindow()
-        let recorder = makeRecorder(in: window)
+        let (window, recorder) = makeRecorder()
+        defer { window.close() }
         window.makeFirstResponder(recorder)
         recorder.removeFromSuperview()
 
         window.contentView?.addSubview(recorder)
 
-        #expect(recorder.title == "⇧⌘V")
+        #expect(recorder.title == combinationTitle)
         #expect(recorder.state == .off)
     }
 
-    /// Losing focus to another control is the path AppKit does handle, and
+    /// Losing focus to another control is the path AppKit does report, and
     /// it has to keep working: the fix must not rely on the view leaving.
     @Test("stops saying it is listening when focus moves away")
     func losingFirstResponder() {
-        let window = makeWindow()
-        let recorder = makeRecorder(in: window)
+        let (window, recorder) = makeRecorder()
+        defer { window.close() }
         window.makeFirstResponder(recorder)
 
         window.makeFirstResponder(nil)
 
-        #expect(recorder.title == "⇧⌘V")
+        #expect(recorder.title == combinationTitle)
         #expect(recorder.state == .off)
+    }
+
+    /// The resignation on the way out is the recorder's own, not a reset of
+    /// whatever the window happens to be focusing. A recorder that never
+    /// took focus has to leave the window's first responder where it is —
+    /// a second recorder here, because `NSControl` takes first responder
+    /// only when full keyboard access is on and `KeyRecorderView` is the
+    /// control in this project that says it always will.
+    @Test("leaves another control's focus alone on its way out")
+    func leavingWithoutFocus() {
+        let (window, leaving) = makeRecorder()
+        defer { window.close() }
+        let listening = KeyRecorderView()
+        listening.combinationTitle = combinationTitle
+        window.contentView?.addSubview(listening)
+        window.makeFirstResponder(listening)
+
+        leaving.removeFromSuperview()
+
+        #expect(window.firstResponder === listening)
+        #expect(listening.title == Strings.settingsHotKeysRecording.text)
     }
 }
