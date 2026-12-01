@@ -150,6 +150,31 @@ struct StatusMenuTests {
         #expect(clipRows(menu).count == 3)
     }
 
+    /// Why the callback exists at all: see `StatusMenu.onMerge`.
+    @Test("merging hands the joined clip over for the pasteboard")
+    func mergeReportsTheJoinedClip() throws {
+        var merged: [String] = []
+        let (_, menu) = makeMenu(clips: ["older", "newer"])
+        menu.onMerge = { merged.append($0.text) }
+
+        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
+
+        #expect(merged == ["older\nnewer"])
+    }
+
+    /// Below two clips `merge()` does nothing, and nothing is what should
+    /// reach the pasteboard — not the lone clip restamped as Pastry's.
+    @Test("merging one clip hands nothing over")
+    func mergeOfOneReportsNothing() throws {
+        var merged: [String] = []
+        let (_, menu) = makeMenu(clips: ["only one"])
+        menu.onMerge = { merged.append($0.text) }
+
+        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
+
+        #expect(merged.isEmpty)
+    }
+
     @Test("Quit terminates through the responder chain on Command-Q")
     func quitWiring() {
         let (_, menu) = makeMenu()

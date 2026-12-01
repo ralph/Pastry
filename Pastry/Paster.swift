@@ -48,6 +48,16 @@ final class Paster {
         self.delay = delay
     }
 
+    /// Puts text on the pasteboard without pasting it.
+    ///
+    /// The first half of `paste(_:)`, for the callers that want the text
+    /// available rather than typed somewhere — merging makes something to
+    /// paste, it does not paste it. Through the same `write`, so it reaches
+    /// the pasteboard the one way this app writes to it.
+    func copy(_ text: String) {
+        write(text)
+    }
+
     @discardableResult
     func paste(_ text: String) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first

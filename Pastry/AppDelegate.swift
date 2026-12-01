@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
+        statusMenu.onMerge = { [weak self] clip in self?.paster?.copy(clip.text) }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -131,8 +132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         monitor.start()
         self.monitor = monitor
-        // Pastes are written through the monitor so the clip Pastry puts on
-        // the pasteboard is not captured straight back as a new one. Captured
+        // Writes go through the monitor so the clip Pastry puts on the
+        // pasteboard is not captured straight back as a new one — which also
+        // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
         paster = Paster(write: { text in monitor.write(text) })
