@@ -281,15 +281,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Pastes a chosen clip into the application the user came from.
+    ///
+    /// The order it happens in, and why, is `ClipChoice.choose`.
     private func choose(_ clip: Clip) {
         Task { [weak self] in
             guard let self, let paster else { return }
-            let outcome = await paster.paste(clip.text)
-            // Reordered only once something actually happened. A paste that
-            // overlaps one already in flight is dropped, and moving the clip
-            // to the top for it would rearrange the history visibly with no
-            // pasted text to show for it.
-            if outcome != .alreadyPasting { store.moveToTop(clip) }
+            guard let outcome = await ClipChoice.choose(clip, in: store, with: paster) else {
+                Log.clipboard.info("chose a clip while a paste was in flight; dropped")
+                return
+            }
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )
