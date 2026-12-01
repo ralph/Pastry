@@ -23,7 +23,6 @@ German, and every string in one place.
   the window. It used to go on listening with nothing on screen, and the
   next key pressed anywhere in Pastry — walking the bezel with `j`, say —
   became the new hotkey without asking.
-
 - Pastry stops watching the pasteboard while the displays are asleep, and
   picks it up again when they wake. It polls twice a second, and for an app
   that runs for weeks that was every hour nobody was at the machine.

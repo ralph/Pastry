@@ -374,25 +374,26 @@ struct ClipboardMonitorTests {
 
     /// A copy landing in the same moment as the sleep is not dropped — see
     /// `stopPolling`.
+    ///
+    /// The read has to be the poll loop's own, because the loop's task is what
+    /// the pause cancels. Driving `poll()` from the test instead would prove
+    /// nothing: that call runs in the test's task, which nothing cancels, so
+    /// the clip would land however cancellation-aware `poll()` became.
     @Test("keeps a capture that was already reading when the screens slept")
     func sleepKeepsAReadInFlight() async {
         var captured: [Clip] = []
         let screens = FakeScreens()
-        // Long enough that the loop's own polling cannot race the one below:
-        // it polls once at start(), finds nothing, and then waits a minute.
-        let (clipboard, monitor) = makeMonitor(interval: .seconds(60), screens: screens) {
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
             captured.append($0)
         }
         monitor.start()
         defer { monitor.stop() }
-        // Lets that first poll run and find nothing before the copy below,
-        // so the only poll that sees the copy is this test's own.
-        try? await Task.sleep(for: .milliseconds(20))
 
-        clipboard.copy("copied as the screen went off")
+        // The displays sleep while the loop is inside `source.string()`.
         clipboard.duringRead = { screens.sleep() }
-        await monitor.poll()
+        clipboard.copy("copied as the screen went off")
 
+        await until { !captured.isEmpty }
         #expect(!monitor.isPolling)
         #expect(captured.map(\.text) == ["copied as the screen went off"])
     }
