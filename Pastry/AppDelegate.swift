@@ -286,10 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func choose(_ clip: Clip) {
         Task { [weak self] in
             guard let self, let paster else { return }
-            guard let outcome = await ClipChoice.choose(clip, in: store, with: paster) else {
-                Log.clipboard.info("chose a clip while a paste was in flight; dropped")
-                return
-            }
+            let outcome = await ClipChoice.choose(clip, in: store, with: paster)
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )

@@ -5,57 +5,10 @@ import Testing
 @Suite("Paster")
 @MainActor
 struct PasterTests {
-    /// Records what the paster did to the system, in order.
-    @MainActor
-    final class Recorder {
-        var steps: [String] = []
-        var written: [String] = []
-        var trustRequests = 0
-        /// What `makePaster`'s write closure should run while it is inside
-        /// the write; see that helper.
-        var duringWrite: (@MainActor () async -> Void)?
-    }
-
-    /// `duringWrite` runs inside the write, which suspends now that it reads
-    /// the pasteboard first — the same idiom as `FakeClipboard.duringRead`.
-    ///
-    /// Consumed on first use, which is not idle tidiness: correct code never
-    /// reaches a second write here, because the paste the hook starts is
-    /// refused before writing. A regression that let it through would run the
-    /// hook again and start another paste, and so on — hanging the run
-    /// instead of failing it, which is the opposite of what a mutation check
-    /// is for.
-    private func makePaster(
-        isTrusted: @escaping () -> Bool,
-        recorder: Recorder,
-        keystrokeSucceeds: Bool = true,
-        delay: Duration = .zero,
-        duringWrite: (@MainActor () async -> Void)? = nil
-    ) -> Paster {
-        recorder.duringWrite = duringWrite
-        return Paster(
-            write: { text in
-                recorder.steps.append("write")
-                recorder.written.append(text)
-                guard let hook = recorder.duringWrite else { return }
-                recorder.duringWrite = nil
-                await hook()
-            },
-            yieldFocus: { recorder.steps.append("yieldFocus") },
-            sendPaste: {
-                recorder.steps.append("sendPaste")
-                return keystrokeSucceeds
-            },
-            isTrusted: isTrusted,
-            requestTrust: { recorder.trustRequests += 1 },
-            delay: delay
-        )
-    }
-
     @Test("writes, yields focus, then sends the keystroke, in that order")
     func pastesInOrder() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { true }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { true }, recorder: recorder)
 
         let outcome = await paster.paste("hello")
 
@@ -66,8 +19,8 @@ struct PasterTests {
 
     @Test("does not ask for permission it already has")
     func doesNotPromptWhenTrusted() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { true }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { true }, recorder: recorder)
         await paster.paste("hello")
         #expect(recorder.trustRequests == 0)
     }
@@ -76,8 +29,8 @@ struct PasterTests {
     /// hand pastes it. Doing nothing at all would be worse.
     @Test("still copies the clip when permission is missing")
     func copiesWithoutPermission() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { false }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
 
         let outcome = await paster.paste("hello")
 
@@ -87,8 +40,8 @@ struct PasterTests {
 
     @Test("sends no keystroke without permission")
     func sendsNoKeystrokeWithoutPermission() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { false }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
         await paster.paste("hello")
         #expect(!recorder.steps.contains("sendPaste"))
         #expect(!recorder.steps.contains("yieldFocus"))
@@ -96,8 +49,8 @@ struct PasterTests {
 
     @Test("asks for permission when it is missing")
     func asksForPermission() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { false }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
         await paster.paste("hello")
         #expect(recorder.trustRequests == 1)
     }
@@ -106,8 +59,8 @@ struct PasterTests {
     /// per clip for the rest of the session.
     @Test("asks for permission only once per launch")
     func asksOnlyOnce() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { false }, recorder: recorder)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
         await paster.paste("one")
         await paster.paste("two")
         await paster.paste("three")
@@ -118,8 +71,8 @@ struct PasterTests {
     /// nothing happen and the log would claim success.
     @Test("reports a keystroke the event stream refused")
     func reportsAFailedKeystroke() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { true }, recorder: recorder, keystrokeSucceeds: false)
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { true }, recorder: recorder, keystrokeSucceeds: false)
         #expect(await paster.paste("hello") == .keystrokeFailed)
     }
 
@@ -127,8 +80,8 @@ struct PasterTests {
     /// after the second replaced the pasteboard and type the second's clip.
     @Test("refuses a second paste while one is in flight")
     func refusesOverlappingPaste() async {
-        let recorder = Recorder()
-        let paster = makePaster(
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(
             isTrusted: { true },
             recorder: recorder,
             delay: .milliseconds(50)
@@ -160,9 +113,9 @@ struct PasterTests {
     /// must start working without a relaunch.
     @Test("pastes once permission is granted mid-session")
     func noticesPermissionGrantedLater() async {
-        let recorder = Recorder()
+        let recorder = Paster.Recorder()
         nonisolated(unsafe) var trusted = false
-        let paster = makePaster(isTrusted: { trusted }, recorder: recorder)
+        let paster = Paster.fixture(isTrusted: { trusted }, recorder: recorder)
 
         #expect(await paster.paste("before") == .copiedWithoutPermission)
         trusted = true
@@ -179,12 +132,12 @@ struct PasterTests {
     /// what "inside the window" means here and needs no timing to arrange.
     @Test("refuses a second paste that arrives while the first is writing")
     func refusesAPasteDuringTheWrite() async {
-        let recorder = Recorder()
+        let recorder = Paster.Recorder()
         var second: PasteOutcome?
         // Assigned after the paster exists, because its write closure is what
         // reaches back for it.
         var paster: Paster?
-        paster = makePaster(
+        paster = Paster.fixture(
             isTrusted: { true },
             recorder: recorder,
             duringWrite: { second = await paster?.paste("B") }

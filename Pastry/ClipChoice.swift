@@ -23,20 +23,30 @@ enum ClipChoice {
     /// dropped without reaching the pasteboard, and moving the clip for it
     /// would rearrange the history visibly with no pasted text to show for
     /// it. `isPasting` is read rather than taken from the outcome because the
-    /// answer is needed before the paste. It is the same guard `paste(_:)`
-    /// checks, on the same actor, and `paste(_:)` claims it before its first
-    /// suspension — so a second choice arriving while this one is in flight
-    /// sees it set, and this one cannot be refused after promoting.
+    /// answer is needed before the promotion, which an outcome cannot give.
+    /// Why reading it early is sound — the flag is claimed before the first
+    /// suspension — is in `Paster.paste(_:)`, which also makes the refusal
+    /// here and the one there the same answer.
     ///
-    /// - Returns: the outcome, or nil when a paste was already in flight and
-    ///   this choice did nothing at all.
+    /// One window stays open, and is not worth what closing it would cost.
+    /// `AppDelegate` reaches this through a `Task`, so a capture resuming in
+    /// the hop before that task runs can still trim the clip. Promoting
+    /// before the task is enqueued would close it, and would put the order
+    /// back in `AppDelegate`, where no test can reach it — trading a proven
+    /// invariant for a narrower unproven one. What the fix set out to remove
+    /// was a window as long as a pasteboard read; what is left is one turn of
+    /// the main actor.
+    ///
+    /// - Returns: `.alreadyPasting` when a paste was already in flight and
+    ///   this choice did nothing at all; otherwise the paste's own outcome.
     @MainActor
+    @discardableResult
     static func choose(
         _ clip: Clip,
         in store: ClipStore,
         with paster: Paster
-    ) async -> PasteOutcome? {
-        guard !paster.isPasting else { return nil }
+    ) async -> PasteOutcome {
+        guard !paster.isPasting else { return .alreadyPasting }
         store.moveToTop(clip)
         return await paster.paste(clip.text)
     }

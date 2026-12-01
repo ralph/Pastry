@@ -131,6 +131,9 @@ final class ClipStore {
         trim()
     }
 
+    /// Removal is from the bottom, which is what a caller about to use a
+    /// clip relies on: `ClipChoice.choose` promotes it first so that the cap
+    /// cannot reach it while the paste is in flight.
     private func trim() {
         guard clips.count > rememberCount else { return }
         clips.removeLast(clips.count - rememberCount)
