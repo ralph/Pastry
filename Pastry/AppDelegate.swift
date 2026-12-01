@@ -15,9 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var store = ClipStore()
     private let history = HistoryStore()
     private var saver: DebouncedSaver?
-    /// Held for ownership rather than use: nothing reads it. The poll loop
-    /// runs itself and the only other caller, the paster's write closure,
-    /// captures the monitor directly.
+    /// Nothing reads this; it is here to own the monitor. The poll task holds
+    /// it weakly and gives up the loop the moment it is gone, so a strong
+    /// reference has to live somewhere. The paster's write closure captures
+    /// it too, which is a second owner rather than a reason to drop this one.
     private var monitor: ClipboardMonitor?
     private(set) var paster: Paster?
     private var bezel: BezelController?
