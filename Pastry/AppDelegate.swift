@@ -100,10 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
-        // Both halves of a merge want whatever is sitting on the pasteboard
-        // unpolled: it belongs in the joined text, and the merge is about to
-        // write over it. One poll before the join covers both — before the
-        // write alone would keep the clipping but still leave it out.
+        // One poll before the join covers both halves: catching up only
+        // before the write would keep the clipping but still leave it out of
+        // the joined text.
         statusMenu.catchUpTheHistory = { [weak self] in await self?.monitor?.poll() }
         statusMenu.onMerge = { [weak self] clip in await self?.paster?.copy(clip.text) }
         item.menu = statusMenu.menu
@@ -275,7 +274,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A paste in flight sends ⌘V to whatever window is key once the focus
         // handoff has settled. Showing the bezel now would make it that
         // window, so the keystroke would walk its history instead of pasting
-        // and the clip would go nowhere. The wait is 0.2 s.
+        // and the clip would go nowhere. Usually 0.2 s, the focus settle —
+        // longer when the write had a clipping to read off the pasteboard
+        // first.
         guard paster?.isPasting != true else { return }
         bezel?.hotKeyPressed()
     }

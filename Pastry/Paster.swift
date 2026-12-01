@@ -65,11 +65,9 @@ final class Paster {
         // and post the second's clip. Reachable once a hotkey can start one.
         guard !isPasting else { return .alreadyPasting }
 
-        // Claimed before the write rather than after it: writing suspends —
-        // it reads the pasteboard first, to keep a clipping nothing has
-        // captured yet — and a second paste arriving inside that window would
-        // otherwise pass the guard above, replace this one's clip and type
-        // its own. Which is the interleaving the guard exists to stop.
+        // Claimed before the write rather than after it: the write suspends
+        // to read the pasteboard first, so a second paste arriving in that
+        // window would otherwise pass the guard above.
         isPasting = true
         defer { isPasting = false }
 

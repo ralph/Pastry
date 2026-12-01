@@ -28,6 +28,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     /// the join. What bringing it up to date involves is the clipboard's
     /// business rather than the menu's, hence a closure.
     var catchUpTheHistory: (() async -> Void)?
+    /// The merge last started, for tests to await. Internal for the reason
+    /// `searchField` is: a test should drive the real path and then wait for
+    /// it, not guess how long it takes.
+    private(set) var mergeTask: Task<Void, Never>?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -286,10 +290,11 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         store.clear()
     }
 
-    /// A task because catching up reads the pasteboard, which suspends.
-    /// Nothing waits on the result: the menu has closed by now.
+    /// A task because catching up reads the pasteboard, which suspends. The
+    /// menu has closed by now, so nothing in the app waits on it; it is held
+    /// so that tests can, rather than polling for its effects.
     @objc private func mergeAll() {
-        Task { [weak self] in
+        mergeTask = Task { [weak self] in
             guard let self else { return }
             await catchUpTheHistory?()
             guard let merged = store.merge() else { return }

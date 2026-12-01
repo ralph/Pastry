@@ -151,9 +151,8 @@ final class ClipboardMonitor {
     ///
     /// It costs nothing when there is nothing to catch up on, which is almost
     /// always: with the change count unmoved `poll()` returns on it without
-    /// reading. The price of the other case is that the paste waits for that
-    /// read — the right way round, since the alternative is silently dropping
-    /// a clipping the user copied.
+    /// reading. The other case makes the paste wait for that read, which is
+    /// the right way round.
     ///
     /// Then one call rather than "write, then remember to suppress": the
     /// change count comes back from the write itself, so a copy the user

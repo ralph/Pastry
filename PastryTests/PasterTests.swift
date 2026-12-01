@@ -6,30 +6,35 @@ import Testing
 @MainActor
 struct PasterTests {
     /// Records what the paster did to the system, in order.
+    @MainActor
     final class Recorder {
         var steps: [String] = []
         var written: [String] = []
         var trustRequests = 0
+        /// What `makePaster`'s write closure should run while it is inside
+        /// the write; see that helper.
+        var duringWrite: (@MainActor () async -> Void)?
     }
 
-    /// Holds the paster its own write closure needs, which cannot capture it
-    /// directly: the closure is built first.
-    @MainActor
-    final class Box {
-        var paster: Paster?
-        var secondOutcome: PasteOutcome?
-    }
-
+    /// `duringWrite` runs inside the write, which suspends now that it reads
+    /// the pasteboard first — the same idiom as `FakeClipboard.duringRead`,
+    /// and consumed on its first use for the same reason: a second write
+    /// must not run it again.
     private func makePaster(
         isTrusted: @escaping () -> Bool,
         recorder: Recorder,
         keystrokeSucceeds: Bool = true,
-        delay: Duration = .zero
+        delay: Duration = .zero,
+        duringWrite: (@MainActor () async -> Void)? = nil
     ) -> Paster {
-        Paster(
+        recorder.duringWrite = duringWrite
+        return Paster(
             write: { text in
                 recorder.steps.append("write")
                 recorder.written.append(text)
+                guard let hook = recorder.duringWrite else { return }
+                recorder.duringWrite = nil
+                await hook()
             },
             yieldFocus: { recorder.steps.append("yieldFocus") },
             sendPaste: {
@@ -175,40 +180,30 @@ struct PasterTests {
         #expect(recorder.steps.contains("sendPaste"))
     }
 
-    /// Writing suspends now: it reads the pasteboard first, so a clipping
-    /// nothing has captured yet is kept rather than written over. That puts a
-    /// suspension point before the paste has announced itself, and a second
-    /// paste arriving inside it must still be refused — otherwise both write,
-    /// and both type, which is the interleaving the guard exists to stop.
+    /// Writing suspends now: it reads the pasteboard before replacing it, so
+    /// a clipping nothing has captured yet is kept. That leaves a suspension
+    /// point before the paste has announced itself, and a second paste
+    /// arriving inside it must still be refused.
     ///
     /// The second paste is made from inside the first one's write, which is
-    /// what "inside the window" means here, and needs no timing to arrange.
+    /// what "inside the window" means here and needs no timing to arrange.
     @Test("refuses a second paste that arrives while the first is writing")
     func refusesAPasteDuringTheWrite() async {
         let recorder = Recorder()
-        let box = Box()
-        let paster = Paster(
-            write: { text in
-                recorder.steps.append("write")
-                recorder.written.append(text)
-                guard text == "A" else { return }
-                box.secondOutcome = await box.paster?.paste("B")
-            },
-            yieldFocus: { recorder.steps.append("yieldFocus") },
-            sendPaste: {
-                recorder.steps.append("sendPaste")
-                return true
-            },
+        var second: PasteOutcome?
+        // Assigned after the paster exists, because its write closure is what
+        // reaches back for it.
+        var paster: Paster?
+        paster = makePaster(
             isTrusted: { true },
-            requestTrust: { recorder.trustRequests += 1 },
-            delay: .zero
+            recorder: recorder,
+            duringWrite: { second = await paster?.paste("B") }
         )
-        box.paster = paster
 
-        let first = await paster.paste("A")
+        let first = await paster?.paste("A")
 
         #expect(first == .pasted)
-        #expect(box.secondOutcome == .alreadyPasting)
+        #expect(second == .alreadyPasting)
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
     }

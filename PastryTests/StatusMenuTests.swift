@@ -5,12 +5,6 @@ import Testing
 @Suite("StatusMenu")
 @MainActor
 struct StatusMenuTests {
-    /// Somewhere for a callback that now runs on a task of its own to leave
-    /// what it saw, which a captured local `var` cannot be.
-    final class Recorder {
-        var texts: [String] = []
-    }
-
     private func makeMenu(
         clips: [String] = [],
         displayCount: Int = 30,
@@ -159,47 +153,44 @@ struct StatusMenuTests {
     /// Why the callback exists at all: see `StatusMenu.onMerge`.
     @Test("merging hands the joined clip over for the pasteboard")
     func mergeReportsTheJoinedClip() async throws {
-        let merged = Recorder()
+        var merged: [String] = []
         let (_, menu) = makeMenu(clips: ["older", "newer"])
-        menu.onMerge = { merged.texts.append($0.text) }
+        menu.onMerge = { merged.append($0.text) }
 
         choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await until { !merged.texts.isEmpty }
+        await menu.mergeTask?.value
 
-        #expect(merged.texts == ["older\nnewer"])
+        #expect(merged == ["older\nnewer"])
     }
 
     /// Below two clips `merge()` does nothing, and nothing is what should
     /// reach the pasteboard — not the lone clip restamped as Pastry's.
     @Test("merging one clip hands nothing over")
     func mergeOfOneReportsNothing() async throws {
-        let merged = Recorder()
+        var merged: [String] = []
         let (_, menu) = makeMenu(clips: ["only one"])
-        // Doubles as the signal that the action has run: it is the first
-        // thing the action does, and nothing after it suspends.
-        menu.catchUpTheHistory = { merged.texts.append("caught up") }
-        menu.onMerge = { merged.texts.append($0.text) }
+        menu.onMerge = { merged.append($0.text) }
 
         choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await until { !merged.texts.isEmpty }
+        await menu.mergeTask?.value
 
-        #expect(merged.texts == ["caught up"])
+        #expect(merged.isEmpty)
     }
 
-    /// The pasteboard can hold a clipping nothing has captured yet, and
-    /// merging is about to write over it. Catching up after the join would
-    /// leave that clipping out of the joined text as well as losing it.
+    /// Why the catch-up happens before the join: see
+    /// `StatusMenu.catchUpTheHistory`. Catching up afterwards would leave the
+    /// clipping out of the joined text.
     @Test("brings the history up to date before joining it")
     func mergeCatchesUpFirst() async throws {
-        let merged = Recorder()
+        var merged: [String] = []
         let (store, menu) = makeMenu(clips: ["older", "newer"])
         menu.catchUpTheHistory = { store.add(Clip.fixture("copied a moment ago")) }
-        menu.onMerge = { merged.texts.append($0.text) }
+        menu.onMerge = { merged.append($0.text) }
 
         choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await until { !merged.texts.isEmpty }
+        await menu.mergeTask?.value
 
-        #expect(merged.texts == ["older\nnewer\ncopied a moment ago"])
+        #expect(merged == ["older\nnewer\ncopied a moment ago"])
     }
 
     @Test("Quit terminates through the responder chain on Command-Q")
@@ -248,7 +239,7 @@ struct StatusMenuTests {
     func mergeAllJoins() async {
         let (store, menu) = makeMenu(clips: ["first", "second"])
         choose(menu.menu.item(withTitle: Strings.menuMergeAll.text)!)
-        await until { store.count == 3 }
+        await menu.mergeTask?.value
         #expect(store.clips.first?.text == "first\nsecond")
     }
 
