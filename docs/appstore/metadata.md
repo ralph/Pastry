@@ -269,14 +269,28 @@ as it finishes processing. What it does need is Test Information: without it
 the Feedback button in the TestFlight app has nowhere to send, and external
 testing cannot start at all.
 
-A tester who never accepts the emailed invitation stays `INVITED` and sees
-nothing, however many valid builds there are. There is no resend in the API;
-removing them from the group and adding them back sends a fresh invitation:
+**Being in the group was not enough**, which cost an hour of looking in the
+wrong places. The group says `hasAccessToAllBuilds: true`, the build said
+`internalBuildState: IN_BETA_TESTING`, the tester's address matched the
+account holder's exactly — and the app still did not appear, with
+`asc testflight testers builds list` returning nothing. Attaching the build
+to the tester directly is what made it show up, within seconds:
 
 ```bash
-asc testflight testers remove-groups --id TESTER_ID --group GROUP_ID --confirm
-asc testflight testers add-groups --id TESTER_ID --group GROUP_ID
+asc builds individual-testers add --build-id BUILD_ID --tester TESTER_ID
 ```
+
+Worth knowing what did *not* help first: resending the invitation by cycling
+group membership (`testers remove-groups` then `add-groups`), and
+`builds add-groups`, which App Store Connect refuses for an internal group —
+"Builds cannot be assigned to this internal group", because it adds them
+automatically. It evidently had not. The tester record stayed `INVITED`
+throughout and no email was needed in the end.
+
+Also checked and ruled out along the way, in case the next symptom differs:
+the build's minimum macOS against the Mac's version (TestFlight files a build
+that is too new under "Incompatible"), and export compliance, which leaves a
+build unavailable for testing when unanswered.
 
 ## Compliance declarations, which the public API cannot see
 
