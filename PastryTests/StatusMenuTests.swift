@@ -74,13 +74,25 @@ struct StatusMenuTests {
         #expect(first?.action == nil)
     }
 
-    @Test("offers Clear All, Settings, About and Quit")
+    /// Asserted as the whole list rather than four lookups, so that a row
+    /// which should not be there fails this instead of shipping. Merge All
+    /// was removed from here, and "these four are present" would have gone on
+    /// passing with it still in the menu.
+    @Test("offers exactly Clear All, Settings, About and Quit, in that order")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
-        #expect(menu.menu.item(withTitle: Strings.menuClearAll.text) != nil)
-        #expect(menu.menu.item(withTitle: Strings.menuSettings.text) != nil)
-        #expect(menu.menu.item(withTitle: Strings.menuAbout.text) != nil)
-        #expect(menu.menu.item(withTitle: Strings.menuQuit.text) != nil)
+
+        // Everything below the search field: the clip rows sit above it.
+        let fieldIndex = menu.menu.index(of: menu.searchFieldItem)
+        let below = menu.menu.items.suffix(from: fieldIndex + 1)
+        let titles = below.filter { !$0.isSeparatorItem }.map(\.title)
+
+        #expect(titles == [
+            Strings.menuClearAll.text,
+            Strings.menuSettings.text,
+            Strings.menuAbout.text,
+            Strings.menuQuit.text,
+        ])
     }
 
     /// It used to be a fixed 240-wide island with the rows above it running
