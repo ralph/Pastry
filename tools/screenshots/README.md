@@ -52,12 +52,20 @@ The backdrop window sits just below the menu bar and above every ordinary
 window, so nothing of the user's is on screen while the capture is taken and
 nothing has to be closed first.
 
+It also takes the whole screen and ignores the mouse, so while it is up there
+is nothing to click and nothing to drag it out of the way by. It therefore
+quits by itself after two minutes — raise that with `--seconds` when working
+by hand, and **kill it by the PID you started it with**, never by a pattern
+match on its path: started as `./backdrop` its command line says `./backdrop`,
+and a `pkill -f "$RIG/backdrop"` matches nothing, reports success, and leaves
+the screen covered.
+
 ## 3. The capture
 
 ```bash
 CFFIXED_USER_HOME="$RIG/home" /Applications/Pastry.app/Contents/MacOS/Pastry \
   -AppleLanguages '(en)' -AppleLocale en_US & DEMO=$!
-"$RIG/backdrop" "$RIG/backdrop.png" &
+"$RIG/backdrop" "$RIG/backdrop.png" & BACKDROP=$!
 sleep 3
 osascript <<EOF
 tell application "System Events"
@@ -72,7 +80,8 @@ osascript -e 'tell application "System Events" to keystroke "re"'
 sleep 1.2
 screencapture -x -t png "$RIG/raw-search.png"
 osascript -e 'tell application "System Events" to key code 53'
-kill $DEMO; pkill -f "$RIG/backdrop"
+kill $DEMO $BACKDROP
+ps -o pid=,command= -ax | grep "[b]ackdrop"   # must print nothing
 ```
 
 Four things that are easy to get wrong:
@@ -90,6 +99,10 @@ Four things that are easy to get wrong:
   the filter lands in somebody else's window.
 - **The second scissors.** Two instances put two icons in the menu bar. It does
   not matter: the whole strip comes from the reference anyway.
+
+And check the screen is yours again by listing the process, not by re-running
+the pattern you killed with: a pattern that matched nothing kills nothing and
+then reports that nothing is running.
 
 ## 4. The finished shots
 
