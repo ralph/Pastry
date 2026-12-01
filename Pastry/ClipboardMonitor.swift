@@ -154,11 +154,23 @@ final class ClipboardMonitor {
     /// reading. The other case makes the paste wait for that read, which is
     /// the right way round.
     ///
+    /// Twice, because one poll is not always a catch-up. A poll whose read
+    /// the pasteboard moved under discards it and leaves the change for the
+    /// next poll; a poll that found the count bumped but no text yet keeps it
+    /// for one more cycle. Both are right on the loop, where another cycle is
+    /// coming. Here there is none — the write is the end of this clipping —
+    /// so the second poll is that cycle. It also gives a producer that was
+    /// slow to supply its data a second chance to be read.
+    ///
+    /// When the first poll did catch up, the second costs one change-count
+    /// comparison and no read, which is the common case.
+    ///
     /// Then one call rather than "write, then remember to suppress": the
     /// change count comes back from the write itself, so a copy the user
     /// makes between the two cannot be swallowed either, and no caller can
     /// forget the second step.
     func write(_ text: String) async {
+        await poll()
         await poll()
         lastChangeCount = source.write(text)
     }

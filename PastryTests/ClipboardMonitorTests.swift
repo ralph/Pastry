@@ -331,6 +331,41 @@ struct ClipboardMonitorTests {
         #expect(captured.map(\.text) == ["copied but not yet polled"])
     }
 
+    /// A poll whose read the pasteboard moved under discards it and leaves
+    /// the change for the next poll. On the write path there is no next poll,
+    /// the write being about to destroy the clipping, so the write polls
+    /// twice. Without that the copy which overtook the read is lost — the
+    /// bug this whole change is about, in a narrower window.
+    @Test("catches up again when a copy overtakes the catch-up read")
+    func writeCatchesUpAfterAnOvertakenRead() async {
+        var captured: [Clip] = []
+        let (clipboard, monitor) = makeMonitor { captured.append($0) }
+        clipboard.copy("the one being read")
+        clipboard.duringRead = { clipboard.copy("overtook the catch-up") }
+
+        await monitor.write("pasted by Pastry")
+
+        // The overtaken read is discarded, so its clipping is gone either
+        // way: its text cannot be told from the newer one's. The copy that
+        // overtook it is what must survive.
+        #expect(captured.map(\.text) == ["overtook the catch-up"])
+    }
+
+    /// A producer bumps the change count with clearContents() before it
+    /// supplies the data, and the write cannot wait for a clipping that may
+    /// never yield text. The second poll is the one extra chance it gets.
+    @Test("takes a clipping whose text arrived between the two polls")
+    func writeTakesTextThatArrivedLate() async {
+        var captured: [Clip] = []
+        let (clipboard, monitor) = makeMonitor { captured.append($0) }
+        clipboard.copy("supplied a moment late")
+        clipboard.failNextRead = true
+
+        await monitor.write("pasted by Pastry")
+
+        #expect(captured.map(\.text) == ["supplied a moment late"])
+    }
+
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`
     /// returns what is on it when the read runs, so the text may belong to
     /// the newer change and there is no telling it from the older one. It is
