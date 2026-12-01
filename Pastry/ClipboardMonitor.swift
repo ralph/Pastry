@@ -18,6 +18,8 @@ final class ClipboardMonitor {
     private let frontmostApp: () -> SourceApp?
     private let now: () -> Date
     private let interval: Duration
+    /// How long a write will wait for its catch-up; see `write(_:)`.
+    private let catchUpLimit: Duration
     private let onCapture: (Clip) -> Void
     private var lastChangeCount: Int
     /// A change whose text could not be read yet, awaiting one more attempt.
@@ -38,6 +40,7 @@ final class ClipboardMonitor {
         frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
         now: @escaping () -> Date = Date.init,
         interval: Duration = .milliseconds(500),
+        catchUpLimit: Duration = .seconds(3),
         screens: any ScreenSleep = SystemScreenSleep(),
         onCapture: @escaping (Clip) -> Void
     ) {
@@ -45,6 +48,7 @@ final class ClipboardMonitor {
         self.frontmostApp = frontmostApp
         self.now = now
         self.interval = interval
+        self.catchUpLimit = catchUpLimit
         self.screens = screens
         self.onCapture = onCapture
         self.lastChangeCount = source.changeCount
@@ -162,17 +166,89 @@ final class ClipboardMonitor {
     /// so the second poll is that cycle. It also gives a producer that was
     /// slow to supply its data a second chance to be read.
     ///
-    /// When the first poll did catch up, the second costs one change-count
-    /// comparison and no read, which is the common case.
-    ///
     /// Then one call rather than "write, then remember to suppress": the
     /// change count comes back from the write itself, so a copy the user
     /// makes between the two cannot be swallowed either, and no caller can
     /// forget the second step.
+    ///
+    /// And bounded, because a paste is waiting on it. A pasteboard read
+    /// cannot be cancelled — `NSPasteboard.string(forType:)` is synchronous
+    /// and ignores cancellation — so a provider that never answers would hold
+    /// this call open for the rest of the process, and with it the claim
+    /// `Paster` makes for the duration of a paste. Pasting and the bezel
+    /// would both stop working, silently, until a relaunch. Three seconds is
+    /// past anything a legitimate read takes, and losing one clipping is
+    /// better than losing the paste that was asked for.
+    ///
+    /// What is given up is the waiting, not the read: it goes on and lands
+    /// into nothing, its poll discarding the result because the write has
+    /// moved the change count on by then.
     func write(_ text: String) async {
-        await poll()
-        await poll()
+        await catchUp()
         lastChangeCount = source.write(text)
+    }
+
+    /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
+    ///
+    /// Returns at once when the pasteboard holds nothing unseen, which is
+    /// almost every paste. That is not for speed: the race below reaches the
+    /// write a turn of the main actor later than the change count it last
+    /// looked at, and a copy landing inside that turn would be written over
+    /// and lost — the very thing `write(_:)` exists to prevent. With no read
+    /// to bound there is no reason to open that gap at all. It stays open in
+    /// the case that does read, where it is a fraction of a wait that already
+    /// involves one.
+    ///
+    /// A stream rather than a continuation: both arms can finish, and
+    /// resuming a continuation twice is a crash, while a second yield to a
+    /// stream nobody is reading is dropped. It leans on `makeStream`'s
+    /// default unbounded buffering, because both arms can yield before the
+    /// loop starts iterating and only unbounded buffering promises the first
+    /// yield survives. A `bufferingPolicy` that dropped it would hang the
+    /// write for ever — this bug, reintroduced by a tidy-up.
+    ///
+    /// Not a task group either: a group awaits its children on the way out,
+    /// and the read is exactly the child that will not come back.
+    ///
+    /// Cancelling the task that called this ends the wait early, an
+    /// `AsyncStream` terminating on consumer cancellation, and the write
+    /// would then go ahead with no catch-up at all. Nothing cancels it today
+    /// — the only path here is the unretained `Task` in
+    /// `AppDelegate.choose` — so anything that starts holding on to that task
+    /// has to deal with this.
+    private func catchUp() async {
+        guard source.changeCount != lastChangeCount else { return }
+
+        // Copied out so the timer does not capture self. It inherits the main
+        // actor regardless, which makes the limit "that long, plus however
+        // long the actor stays busy" rather than a hard bound — checked with
+        // MainActor.assertIsolated, not assumed.
+        let limit = catchUpLimit
+        let (finished, report) = AsyncStream<Void>.makeStream()
+        let polls = Task { @MainActor [weak self] in
+            await self?.poll()
+            // Abandoned, so the second poll is not wanted: the write has
+            // already happened, and polling now would spend one of the two
+            // attempts `poll()` gives a change whose text is not readable
+            // yet — on some later clipping, which would then be written off
+            // after one failed read by the loop instead of two and lost.
+            // The read itself is still not cancellable; this only stops the
+            // task going on to do more.
+            guard !Task.isCancelled else { return }
+            await self?.poll()
+            report.yield()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            report.yield()
+        }
+        for await _ in finished { break }
+        // Both arms cancelled rather than left to finish: otherwise every
+        // paste leaves a task sleeping out the rest of the limit behind it,
+        // and an abandoned catch-up goes on polling after the write.
+        polls.cancel()
+        timer.cancel()
+        report.finish()
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.

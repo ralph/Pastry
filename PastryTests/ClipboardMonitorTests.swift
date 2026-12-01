@@ -113,6 +113,10 @@ struct ClipboardMonitorTests {
     private func makeMonitor(
         app: SourceApp? = SourceApp(name: "Safari", bundleURL: nil),
         interval: Duration = .milliseconds(500),
+        // Out of reach by default. The limit is not what most of these
+        // tests are about, and 234 of them share one main actor — a test
+        // that raced a real deadline would flake rather than fail.
+        catchUpLimit: Duration = .seconds(60),
         screens: FakeScreens = FakeScreens(),
         onCapture: @escaping (Clip) -> Void
     ) -> (FakeClipboard, ClipboardMonitor) {
@@ -122,6 +126,7 @@ struct ClipboardMonitorTests {
             frontmostApp: { app },
             now: { Date(timeIntervalSince1970: 1_700_000_000) },
             interval: interval,
+            catchUpLimit: catchUpLimit,
             screens: screens,
             onCapture: onCapture
         )
@@ -364,6 +369,63 @@ struct ClipboardMonitorTests {
         await monitor.write("pasted by Pastry")
 
         #expect(captured.map(\.text) == ["supplied a moment late"])
+    }
+
+    /// A paste waits for the catch-up, and a pasteboard read cannot be
+    /// cancelled. A provider that never answers would therefore hold the
+    /// write open for the rest of the process — and with it the claim
+    /// `Paster` makes for a paste — so pasting and the bezel would stop
+    /// working until a relaunch. The catch-up gives up instead.
+    ///
+    /// Driven from a task, and waited for by its effect rather than by
+    /// awaiting the write: without the limit the write never returns, and
+    /// this has to fail rather than hang the run.
+    ///
+    /// The limit is zero, so no wall-clock time is under test — only that the
+    /// limit is honoured at all. An earlier version gave it 50 ms and failed
+    /// on CI, where the whole suite shares one main actor and tests that take
+    /// no time here took three seconds there; 50 ms of sleep never got its
+    /// turn inside the wait below. The same reason `PasterTests` pastes with
+    /// `delay: .zero`.
+    @Test("gives up on a catch-up read that never comes back")
+    func writeGivesUpOnAStuckRead() async {
+        var captured: [Clip] = []
+        let (clipboard, monitor) = makeMonitor(catchUpLimit: .zero) {
+            captured.append($0)
+        }
+        clipboard.copy("the read that never lands")
+        clipboard.holdsTheRead = true
+
+        let written = Task { await monitor.write("pasted by Pastry") }
+        // The copy took the count to 1; the write takes it to 2. Generous,
+        // because this waits for a scheduling hop on a contended actor, not
+        // for a duration.
+        await until({ clipboard.changeCount == 2 }, within: .seconds(5))
+
+        #expect(clipboard.changeCount == 2, "the write never happened: the catch-up did not give up")
+        #expect(clipboard.readCount == 1, "the catch-up never got as far as reading")
+        #expect(captured.isEmpty, "nothing could be captured: the read never returned")
+
+        // Let the abandoned read finish rather than leaving it parked. What
+        // it does on resuming is deliberately not asserted here: `write` has
+        // already returned, so awaiting the task below does not wait for the
+        // read. That a resumed read lands into nothing is the change-count
+        // guard's doing, and `dropsAReadOvertakenByACopy` is what pins it.
+        // Something arrives after the write, so the abandoned poll has
+        // something it *could* read. Without it the poll returns on the
+        // change count and the assertion below passes either way — which is
+        // how the first version of it passed against the regression.
+        clipboard.copy("arrived after the paste")
+
+        clipboard.releaseTheRead()
+        await written.value
+
+        // And the catch-up stops there rather than going on to its second
+        // poll, which would spend one of the two attempts a change gets when
+        // its text is not readable yet. Waiting for the wrong outcome,
+        // because the right one is the absence of a read.
+        await until({ clipboard.readCount > 1 }, within: .milliseconds(500))
+        #expect(clipboard.readCount == 1, "the abandoned catch-up polled again after the write")
     }
 
     /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`
