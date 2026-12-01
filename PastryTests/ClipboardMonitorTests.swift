@@ -29,7 +29,11 @@ private final class FakeClipboard: ClipboardSource {
     var holdsTheRead = false
     private var held: CheckedContinuation<Void, Never>?
 
+    /// Disarms as well as resumes: a read that has not started yet would
+    /// otherwise park after the test had finished waiting for it, with
+    /// nobody left to let it go.
     func releaseTheRead() {
+        holdsTheRead = false
         held?.resume()
         held = nil
     }
@@ -313,7 +317,7 @@ struct ClipboardMonitorTests {
     /// the newer change and there is no telling it from the older one. It is
     /// dropped, and the next poll takes the newer change knowing what it is.
     @Test("drops a read that a copy overtook, and takes the copy next")
-    func dropsAReadOvertakenByACopy() async {
+    func dropsAReadOvertakenByACopy() async throws {
         var captured: [Clip] = []
         let (clipboard, monitor) = makeMonitor { captured.append($0) }
 
@@ -321,7 +325,7 @@ struct ClipboardMonitorTests {
         clipboard.copy("the one being read")
         let parked = Task { await monitor.poll() }
         await until { clipboard.readCount == 1 }
-        #expect(clipboard.readCount == 1, "the first read never parked")
+        try #require(clipboard.readCount == 1, "the first read never parked")
 
         clipboard.copy("the copy that overtook it")
         clipboard.releaseTheRead()
@@ -427,7 +431,7 @@ struct ClipboardMonitorTests {
     /// another at once. The clip waiting on the pasteboard at wake arrives,
     /// once, and the overtaken read adds nothing.
     @Test("takes the clip waiting at wake exactly once, over a slow read")
-    func sleepAndWakeDuringASlowRead() async {
+    func sleepAndWakeDuringASlowRead() async throws {
         var captured: [Clip] = []
         let screens = FakeScreens()
         let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
@@ -439,7 +443,7 @@ struct ClipboardMonitorTests {
         clipboard.holdsTheRead = true
         clipboard.copy("read as the screen went dark")
         await until { clipboard.readCount == 1 }
-        #expect(clipboard.readCount == 1, "the first read never parked")
+        try #require(clipboard.readCount == 1, "the first read never parked")
 
         screens.sleep()
         clipboard.copy("copied while the screen was dark")
@@ -459,7 +463,7 @@ struct ClipboardMonitorTests {
     /// the change count cannot tell on its own, the pasteboard not having
     /// moved. That is what the older of the two guards is for.
     @Test("captures one change once, even read twice")
-    func overlappingReadsOfOneChange() async {
+    func overlappingReadsOfOneChange() async throws {
         var captured: [Clip] = []
         let screens = FakeScreens()
         let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
@@ -471,13 +475,18 @@ struct ClipboardMonitorTests {
         clipboard.holdsTheRead = true
         clipboard.copy("copied once")
         await until { clipboard.readCount == 1 }
-        #expect(clipboard.readCount == 1, "the first read never parked")
+        try #require(clipboard.readCount == 1, "the first read never parked")
 
         screens.sleep()
         screens.wake()
-        clipboard.releaseTheRead()
 
+        // The wake's poll has to land while the first read is still parked.
+        // Released first, it would capture and leave the wake poll nothing to
+        // read, and the two would never have overlapped at all.
         await until { !captured.isEmpty }
+        try #require(captured.count == 1, "the wake never polled")
+
+        clipboard.releaseTheRead()
         // Long enough for several more polls, so a second capture would show.
         try? await Task.sleep(for: .milliseconds(60))
 
