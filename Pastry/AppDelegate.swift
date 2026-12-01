@@ -100,6 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
+        // Through the monitor, so the merged text is not captured straight
+        // back as a clip of its own.
+        statusMenu.onMerge = { [weak self] clip in self?.monitor?.write(clip.text) }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item

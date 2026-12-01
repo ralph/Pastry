@@ -131,17 +131,26 @@ final class ClipStore {
         trim()
     }
 
-    /// Joins every clip, oldest first, into one new clip at the top.
+    /// Joins every clip, oldest first, into one new clip at the top, and
+    /// hands it back so the caller can put it on the pasteboard. Nil when
+    /// there was nothing to join.
     ///
     /// Below two clips there is nothing to join, and merging anyway would
     /// replace the lone clip's source app and timestamp with Pastry's own —
     /// losing attribution the bezel displays, in exchange for nothing.
     /// Announces through `add(_:)` rather than itself, so one merge is one
     /// change rather than two.
-    func merge() {
-        guard clips.count > 1 else { return }
-        let merged = clips.reversed().map(\.text).joined(separator: "\n")
-        add(Clip(text: merged, appName: "Pastry", appBundleURL: nil, date: Date()))
+    @discardableResult
+    func merge() -> Clip? {
+        guard clips.count > 1 else { return nil }
+        let merged = Clip(
+            text: clips.reversed().map(\.text).joined(separator: "\n"),
+            appName: "Pastry",
+            appBundleURL: nil,
+            date: Date()
+        )
+        add(merged)
+        return merged
     }
 
     private func trim() {

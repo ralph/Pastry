@@ -14,6 +14,11 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
     var onOpenPreferences: (() -> Void)?
+    /// The clip a merge produced, so it can be put on the pasteboard. Without
+    /// it a merge looks like nothing happened: the history gains a row whose
+    /// label is the oldest clipping, because that is where the joined text
+    /// starts, and ⌘V still pastes whatever was there before.
+    var onMerge: ((Clip) -> Void)?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -273,7 +278,8 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     }
 
     @objc private func mergeAll() {
-        store.merge()
+        guard let merged = store.merge() else { return }
+        onMerge?(merged)
     }
 
     @objc private func about() {

@@ -150,6 +150,33 @@ struct StatusMenuTests {
         #expect(clipRows(menu).count == 3)
     }
 
+    /// A merge the user cannot paste looks like nothing happened: the row it
+    /// adds is labelled with the oldest clipping, because that is where the
+    /// joined text starts, so the menu alone gives no sign of it.
+    @Test("merging hands the joined clip over for the pasteboard")
+    func mergeReportsTheJoinedClip() throws {
+        var merged: [String] = []
+        let (_, menu) = makeMenu(clips: ["older", "newer"])
+        menu.onMerge = { merged.append($0.text) }
+
+        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
+
+        #expect(merged == ["older\nnewer"])
+    }
+
+    /// Below two clips `merge()` does nothing, and nothing is what should
+    /// reach the pasteboard — not the lone clip restamped as Pastry's.
+    @Test("merging one clip hands nothing over")
+    func mergeOfOneReportsNothing() throws {
+        var merged: [String] = []
+        let (_, menu) = makeMenu(clips: ["only one"])
+        menu.onMerge = { merged.append($0.text) }
+
+        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
+
+        #expect(merged.isEmpty)
+    }
+
     @Test("Quit terminates through the responder chain on Command-Q")
     func quitWiring() {
         let (_, menu) = makeMenu()
