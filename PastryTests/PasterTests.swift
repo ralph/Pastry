@@ -161,7 +161,7 @@ struct PasterTests {
         let firstOutcome = await first
 
         #expect(firstOutcome == .pasted)
-        #expect(second == .alreadyPasting)
+        #expect(second == .pasteboardBusy)
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
     }
@@ -203,8 +203,48 @@ struct PasterTests {
         let first = await paster?.paste("A")
 
         #expect(first == .pasted)
-        #expect(second == .alreadyPasting)
+        #expect(second == .pasteboardBusy)
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
+    }
+
+    /// A pasted clip sits on the pasteboard written but not yet typed, so
+    /// nothing else may put anything there — Merge All included, which is
+    /// the one other writer. Otherwise the keystroke types the merged text
+    /// into whatever the user was writing.
+    @Test("refuses a copy while a paste holds the pasteboard")
+    func refusesACopyDuringAPaste() async {
+        let recorder = Recorder()
+        var copied: Bool?
+        var paster: Paster?
+        paster = makePaster(
+            isTrusted: { true },
+            recorder: recorder,
+            duringWrite: { copied = await paster?.copy("joined clippings") }
+        )
+
+        #expect(await paster?.paste("A") == .pasted)
+        #expect(copied == false)
+        // The merged text never reached the pasteboard.
+        #expect(recorder.written == ["A"])
+    }
+
+    /// The same hazard from the other side: a copy suspends in its write
+    /// too, and a paste starting inside that window would have its clip
+    /// replaced by the copy's text before the keystroke landed.
+    @Test("refuses a paste while a copy holds the pasteboard")
+    func refusesAPasteDuringACopy() async {
+        let recorder = Recorder()
+        var pasted: PasteOutcome?
+        var paster: Paster?
+        paster = makePaster(
+            isTrusted: { true },
+            recorder: recorder,
+            duringWrite: { pasted = await paster?.paste("A") }
+        )
+
+        #expect(await paster?.copy("joined clippings") == true)
+        #expect(pasted == .pasteboardBusy)
+        #expect(recorder.written == ["joined clippings"])
     }
 }

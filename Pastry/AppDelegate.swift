@@ -104,7 +104,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // before the write would keep the clipping but still leave it out of
         // the joined text.
         statusMenu.catchUpTheHistory = { [weak self] in await self?.monitor?.poll() }
-        statusMenu.onMerge = { [weak self] clip in await self?.paster?.copy(clip.text) }
+        statusMenu.onMerge = { [weak self] clip in
+            guard let self, let paster else { return }
+            if await paster.copy(clip.text) { return }
+            // Logged because the merge otherwise looks like it did nothing:
+            // the joined clipping is in the history, and the menu is where
+            // the user can still reach it.
+            Log.clipboard.info("merge did not reach the pasteboard: a paste held it")
+        }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -277,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and the clip would go nowhere. Usually 0.2 s, the focus settle —
         // longer when the write had a clipping to read off the pasteboard
         // first.
-        guard paster?.isPasting != true else { return }
+        guard paster?.isHoldingThePasteboard != true else { return }
         bezel?.hotKeyPressed()
     }
 
@@ -290,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // overlaps one already in flight is dropped, and moving the clip
             // to the top for it would rearrange the history visibly with no
             // pasted text to show for it.
-            if outcome != .alreadyPasting { store.moveToTop(clip) }
+            if outcome != .pasteboardBusy { store.moveToTop(clip) }
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )

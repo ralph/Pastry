@@ -8,8 +8,9 @@ enum PasteOutcome: String, Equatable {
     case keystrokeFailed
     /// Abandoned before the keystroke, so nothing was typed anywhere.
     case cancelled
-    /// Another paste was still in flight; this one did nothing at all.
-    case alreadyPasting
+    /// Something else held the pasteboard — another paste, or a merge
+    /// putting its joined text there. This one did nothing at all.
+    case pasteboardBusy
 }
 
 /// Puts a clip where the user is typing.
@@ -26,11 +27,16 @@ final class Paster {
     private let requestTrust: () -> Void
     private let delay: Duration
     private var hasAskedForPermission = false
-    /// True from the moment a paste starts until it has finished, keystroke
-    /// and all. Readable because the keystroke is synthesised into whatever
-    /// window is key, so anything that could take key status in the meantime
-    /// has to hold off until this is false.
-    private(set) var isPasting = false
+    /// True from the moment anything here starts putting text on the
+    /// pasteboard until it has finished with it — a paste through its
+    /// keystroke, a copy through its write.
+    ///
+    /// Two things rest on it. Nothing else may write to the pasteboard in
+    /// the meantime: a paste leaves its clip sitting there written but not
+    /// yet typed, and whatever lands in between is what gets typed instead.
+    /// And nothing may take key status, which is why this is readable — the
+    /// keystroke is synthesised into whatever window is key.
+    private(set) var isHoldingThePasteboard = false
 
     init(
         write: @escaping (String) async -> Void,
@@ -54,8 +60,23 @@ final class Paster {
     /// available rather than typed somewhere — merging makes something to
     /// paste, it does not paste it. Through the same `write`, so it reaches
     /// the pasteboard the one way this app writes to it.
-    func copy(_ text: String) async {
+    ///
+    /// Refused while a paste holds the pasteboard, for the reason a second
+    /// paste is: that clip is written and waiting for its keystroke, so
+    /// replacing it would mean this text got typed into the user's document
+    /// instead. The caller keeps whatever it was going to write; for a
+    /// merge, the joined clipping is in the history and still reachable
+    /// from the menu.
+    ///
+    /// - Returns: whether the text reached the pasteboard.
+    @discardableResult
+    func copy(_ text: String) async -> Bool {
+        guard !isHoldingThePasteboard else { return false }
+        isHoldingThePasteboard = true
+        defer { isHoldingThePasteboard = false }
+
         await write(text)
+        return true
     }
 
     @discardableResult
@@ -63,13 +84,13 @@ final class Paster {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
-        guard !isPasting else { return .alreadyPasting }
+        guard !isHoldingThePasteboard else { return .pasteboardBusy }
 
         // Claimed before the write rather than after it: the write suspends
-        // to read the pasteboard first, so a second paste arriving in that
-        // window would otherwise pass the guard above.
-        isPasting = true
-        defer { isPasting = false }
+        // to read the pasteboard first, so anything arriving in that window
+        // would otherwise pass the guard above.
+        isHoldingThePasteboard = true
+        defer { isHoldingThePasteboard = false }
 
         // The clip goes on the pasteboard either way: without permission the
         // user can still paste it by hand, which is far better than nothing.
