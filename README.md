@@ -11,7 +11,8 @@ rest.
 
 **Remembers what you copy.** Every text clipping goes into a history, newest
 first. Clippings an application marks as concealed — password fields, mostly —
-are skipped.
+are skipped, as is anything copied while the displays are asleep: Pastry stops
+watching until they wake, and takes whatever is on the pasteboard then.
 
 **Gives it back two ways.**
 
