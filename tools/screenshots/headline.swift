@@ -29,9 +29,12 @@ let subSize: CGFloat = 19.5
 let subWeight = NSFont.Weight.regular
 let subLeading: CGFloat = 29        // 58px at 2x
 let left: CGFloat = 95.5            // x = 191 in the finished image
-let headTop: CGFloat = 358.5        // cap top y = 745; this is
+// Defaults for shots 1 and 3, whose text is a left-hand column. Shots 2 and 4
+// centre theirs across the full width and sit higher, so they pass their own.
+var headTop: CGFloat = 358.5        // cap top y = 745; this is
                                     // the draw origin, which sits above it
-let subTop: CGFloat = 496           // block top y = 1020, likewise
+var subTop: CGFloat = 496           // block top y = 1020, likewise
+var centred = false
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 guard arguments.count >= 2 else {
@@ -60,6 +63,11 @@ while index < arguments.count {
     switch flag {
     case "--head": head.append(value)
     case "--sub": sub.append(value)
+    // In pixels of the finished shot, as measured off it; halved here
+    // because drawing is in points.
+    case "--head-top": headTop = CGFloat(Double(value)!) / 2 - 14
+    case "--sub-top": subTop = CGFloat(Double(value)!) / 2 - 14
+    case "--align": centred = (value == "center")
     default:
         FileHandle.standardError.write(Data("unknown option \(flag)\n".utf8))
         exit(1)
@@ -95,7 +103,8 @@ func draw(_ lines: [String], size: CGFloat, weight: NSFont.Weight,
         // AppKit's origin is bottom-left and these positions are measured
         // from the top, which is how the shots themselves are measured.
         let y = points.height - top - leading * CGFloat(row + 1)
-        string.draw(at: NSPoint(x: left, y: y))
+        let x = centred ? (points.width - string.size().width) / 2 : left
+        string.draw(at: NSPoint(x: x, y: y))
     }
 }
 

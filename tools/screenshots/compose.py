@@ -276,10 +276,15 @@ def cmd_panel(args):
     lift, so this lays the same gradient down and draws on it instead.
     """
     with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
+        width, height = (int(n) for n in args.region.split("x"))
         plain = Path(scratch) / "plain.png"
-        write_gradient(args.reference, HEADLINE_COLS, FINAL[1], 1, plain)
+        write_gradient(args.reference, width, height, 1, plain)
         text = Path(scratch) / "text.png"
-        command = [args.renderer, f"{HEADLINE_COLS}x{FINAL[1]}", str(text)]
+        command = [args.renderer, f"{width}x{height}", str(text), "--align", args.align]
+        if args.head_top:
+            command += ["--head-top", str(args.head_top)]
+        if args.sub_top:
+            command += ["--sub-top", str(args.sub_top)]
         for line in args.head:
             command += ["--head", line]
         for line in args.sub:
@@ -291,7 +296,7 @@ def cmd_panel(args):
         # the exact values the capture beside it has.
         magick(plain, text, "-geometry", "+0+0", "-compose", "over", "-composite",
                "-alpha", "remove", "-alpha", "off", args.out)
-    wrote(args.out, (HEADLINE_COLS, FINAL[1]))
+    wrote(args.out, (width, height))
 
 
 def transform(raw, crop_x, out):
@@ -453,6 +458,13 @@ def main():
                    help="a line of the subtitle; repeat for more")
     p.add_argument("--renderer", default="./headline",
                    help="the compiled headline.swift")
+    p.add_argument("--region", default=f"{HEADLINE_COLS}x{FINAL[1]}",
+                   help="the panel's size; shots 1 and 3 take a left-hand "
+                        "column, 2 and 4 a full-width band")
+    p.add_argument("--align", choices=("left", "center"), default="left")
+    p.add_argument("--head-top", type=int, help="cap top of the headline, in "
+                   "pixels of the finished shot")
+    p.add_argument("--sub-top", type=int, help="top of the subtitle, likewise")
     p.set_defaults(func=cmd_panel)
 
     p = sub.add_parser("compose", help="an App Store screenshot")

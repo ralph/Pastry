@@ -14,9 +14,10 @@ var path: String?
 var seconds: Double = 120
 // Where to sit in the window order. "menu" is just under the menu bar, which
 // covers everything the user has open and leaves a pop-up menu on top.
-// "normal" is low enough for the bezel, which is a floating panel, and for
-// Settings, which is an ordinary window opened after this one — both would be
-// hidden underneath "menu". It covers less, so only use it for those.
+// "panel" is low enough for the bezel, which is a floating panel, and still
+// above every ordinary window including the active application's. "normal"
+// is below those, and is of little use: the active app's windows stay on top
+// of it whatever order they were put in.
 var level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
 
 var index = 1
@@ -33,9 +34,14 @@ while index < arguments.count {
         index += 1
         switch index < arguments.count ? arguments[index] : "" {
         case "menu": level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1)
+        // Above every ordinary window, including the active application's —
+        // which "normal" is not, because macOS keeps the active app's windows
+        // above other apps' at the same level — and below a floating panel,
+        // which is what the bezel is.
+        case "panel": level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
         case "normal": level = .normal
         default:
-            FileHandle.standardError.write(Data("--level wants menu or normal\n".utf8))
+            FileHandle.standardError.write(Data("--level wants menu, panel or normal\n".utf8))
             exit(1)
         }
     default:
@@ -45,7 +51,7 @@ while index < arguments.count {
 }
 
 guard let path, let image = NSImage(contentsOfFile: path) else {
-    FileHandle.standardError.write(Data("usage: backdrop <image.png> [--seconds N] [--level menu|normal]\n".utf8))
+    FileHandle.standardError.write(Data("usage: backdrop <image.png> [--seconds N] [--level menu|panel|normal]\n".utf8))
     exit(1)
 }
 
