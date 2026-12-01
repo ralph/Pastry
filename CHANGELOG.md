@@ -3,6 +3,14 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## Unreleased
+
+- **Merge All** now puts the joined text on the clipboard, so ⌘V pastes it.
+  It used to add the merged clipping to the history and stop there, which
+  looked like nothing had happened: the new row is labelled with the oldest
+  clipping, because that is where the joined text starts, and the clipboard
+  still held whatever it held before.
+
 ## 0.1.2 — 2026-12-01
 
 German, and every string in one place.
