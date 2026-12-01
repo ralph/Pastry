@@ -57,6 +57,10 @@ private final class FakeScreens: ScreenSleep {
     private var onSleep: (@MainActor () -> Void)?
     private var onWake: (@MainActor () -> Void)?
 
+    /// Set before `start()` to begin with the screens already dark; kept in
+    /// step by `sleep()` and `wake()` after that.
+    var areAsleep = false
+
     func watch(
         onSleep: @escaping @Sendable @MainActor () -> Void,
         onWake: @escaping @Sendable @MainActor () -> Void
@@ -70,8 +74,15 @@ private final class FakeScreens: ScreenSleep {
         onWake = nil
     }
 
-    func sleep() { onSleep?() }
-    func wake() { onWake?() }
+    func sleep() {
+        areAsleep = true
+        onSleep?()
+    }
+
+    func wake() {
+        areAsleep = false
+        onWake?()
+    }
 }
 
 @Suite("ClipboardMonitor")
@@ -293,6 +304,24 @@ struct ClipboardMonitorTests {
         #expect(monitor.isPolling)
 
         screens.sleep()
+        #expect(!monitor.isPolling)
+
+        screens.wake()
+        #expect(monitor.isPolling)
+    }
+
+    /// Watching only ever reports the next change, so a monitor started while
+    /// the displays are already dark has no sleep notification coming: it has
+    /// to ask, or it polls through the whole stretch it exists to sit out.
+    @Test("does not start polling into a dark screen")
+    func startingWhileAlreadyAsleep() {
+        let screens = FakeScreens()
+        screens.areAsleep = true
+        let (_, monitor) = makeMonitor(screens: screens) { _ in }
+
+        monitor.start()
+        defer { monitor.stop() }
+
         #expect(!monitor.isPolling)
 
         screens.wake()

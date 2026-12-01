@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 
 /// When the displays go dark, and when they come back.
 ///
@@ -13,6 +14,12 @@ import AppKit
 /// because its screens have not slept.
 @MainActor
 protocol ScreenSleep {
+    /// Whether the displays are dark right now.
+    ///
+    /// Watching only ever reports the next change, so something started while
+    /// they are already dark has no notification coming and has to ask.
+    var areAsleep: Bool { get }
+
     /// Starts reporting, replacing anything already being reported to.
     func watch(
         onSleep: @escaping @Sendable @MainActor () -> Void,
@@ -31,6 +38,11 @@ final class SystemScreenSleep: ScreenSleep {
     init(center: NotificationCenter = NSWorkspace.shared.notificationCenter) {
         self.center = center
     }
+
+    /// The main display answers for all of them, the same way
+    /// `screensDidSleep` does: it is posted when the screens go dark, not per
+    /// screen, so a second display awake means the main one is too.
+    var areAsleep: Bool { CGDisplayIsAsleep(CGMainDisplayID()) != 0 }
 
     func watch(
         onSleep: @escaping @Sendable @MainActor () -> Void,

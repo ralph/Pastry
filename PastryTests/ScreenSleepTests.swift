@@ -6,9 +6,13 @@ import Testing
 /// through a fake, so this is what pins the real notification names to the
 /// sleeping and waking the monitor is told about.
 ///
-/// What no test here can cover is the default centre being NSWorkspace's own.
-/// Nothing outside the system can post to that one, so only a display actually
-/// going dark proves it.
+/// Two things here no test can cover, both for the same reason — the system
+/// is the only thing that can produce them. One is the default centre being
+/// NSWorkspace's own, since nothing outside the system can post to it. The
+/// other is `areAsleep`, which reads the live display state: asserting it
+/// while the tests run would only assert that the machine running them has a
+/// lit screen, which is not true of every machine that runs them. Both are
+/// proved by a display actually going dark, and nowhere else.
 @Suite("SystemScreenSleep")
 @MainActor
 struct SystemScreenSleepTests {

@@ -53,7 +53,16 @@ final class ClipboardMonitor {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        // Watching first, so a wake between these two lines is still heard.
         watchTheScreens()
+        // Starting into a dark screen: the sleep that put it out has already
+        // been and gone, so there is no notification coming to pause on and
+        // asking is the only way to know. Without this the monitor would poll
+        // through exactly the stretch it exists to sit out.
+        guard !screens.areAsleep else {
+            Log.clipboard.info("displays already asleep, not watching yet")
+            return
+        }
         startPolling()
     }
 
