@@ -136,6 +136,28 @@ Then, before committing or uploading, run the PNGs through **ImageOptim** —
 around 12% off these, losslessly. It leaves WebP alone, which `cwebp -q 90`
 has already handled.
 
+## The headlines, for a set that has no reference
+
+A reshoot copies the headline from the shot it replaces and needs none of
+this. A *new* set — a new language, a new shot — has to typeset it, so here is
+what the existing ones are, measured off `01-menu.png` rather than guessed at
+a second time:
+
+| | |
+| --- | --- |
+| Typeface | the system font, i.e. SF Pro. Nothing else heavy is installed here |
+| Weight | black (`NSFont.systemFont(ofSize:weight: .black)`) |
+| Size | ~45pt drawn at 2x, so ~90px |
+| Tracking | about −2.25pt |
+| Colour | the menu's own text colour on the gradient |
+| Left edge | x = 191 in the finished 2880×1800 image |
+| Cap top | y = 745, second line 130px below the first |
+| Measures | line 1 of shot 1 is 920×86px, line 2 is 605×84px |
+
+Match the cap height and the left edge and it sits where the others do; the
+exact size and tracking matter less than those two. The subtitle under it is
+the same face at a regular weight.
+
 ## What App Store Connect checks
 
 - **2880×1800**, one of four sizes it accepts for Mac.
