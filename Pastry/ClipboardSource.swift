@@ -22,6 +22,10 @@ protocol ClipboardSource {
     /// arriving from an iPhone over Universal Clipboard, can take seconds.
     /// Reading that on the main actor would freeze the menu bar for the
     /// duration, so the read happens elsewhere and only the result comes back.
+    ///
+    /// Reads may overlap. `ClipboardMonitor`'s own guards are what make that
+    /// safe, so this does not want serialising — and serialising it loses a
+    /// clipping behind a stuck read, which `SystemClipboard.reads` explains.
     func string() async -> String?
 
     /// Replaces the pasteboard contents, returning the resulting change count.
@@ -33,30 +37,41 @@ protocol ClipboardSource {
 }
 
 struct SystemClipboard: ClipboardSource {
-    /// Where the read runs. One queue for every instance by default, so
-    /// there is one place in the process where pasteboard reads happen.
+    /// The one queue pasteboard reads run on.
     ///
     /// Concurrent, not serial. Serial was the first attempt and it was
     /// wrong: a read still waiting on a dead provider would hold up the next
     /// one, and the next one may be a perfectly readable clipping that the
     /// catch-up in `ClipboardMonitor.write(_:)` is about to overwrite. It
-    /// would then be lost — which is the bug this app has spent its whole
-    /// history closing, reintroduced to save threads.
+    /// would then be lost — the bug this app has spent its whole history
+    /// closing, reintroduced to save threads — and every later paste would
+    /// cost the user the full catch-up deadline.
     /// `writeDuringASlowReadKeepsTheCopy` is that exact case, and it would
     /// have gone on passing: `FakeClipboard` is not serial, so the test
-    /// would have modelled an ordering the real source no longer allowed.
-    static let sharedReads = DispatchQueue(
+    /// modelled an ordering the real source no longer allowed.
+    ///
+    /// Shared by every instance, which with a concurrent queue buys little
+    /// over `DispatchQueue.global(qos: .userInitiated)` — the two would
+    /// behave the same. The name is the point: a thread stuck inside a
+    /// pasteboard read is exactly what someone reading a spindump will be
+    /// looking for.
+    static let reads = DispatchQueue(
         label: "de.rvdh.Pastry.pasteboard-reads",
         qos: .userInitiated,
         attributes: .concurrent
     )
 
-    private let reads: DispatchQueue
+    private let read: @Sendable () -> String?
 
-    /// - Parameter reads: the queue the read is dispatched to. Injected for
-    ///   the test that pins it there; the app uses the shared one.
-    init(reads: DispatchQueue = SystemClipboard.sharedReads) {
-        self.reads = reads
+    /// - Parameter read: the pasteboard read itself. Injected so a test can
+    ///   ask where it ran, which is the whole point of this type; the app
+    ///   uses the real one.
+    init(
+        read: @escaping @Sendable () -> String? = {
+            NSPasteboard.general.string(forType: .string)
+        }
+    ) {
+        self.read = read
     }
 
     var changeCount: Int { NSPasteboard.general.changeCount }
@@ -67,34 +82,37 @@ struct SystemClipboard: ClipboardSource {
         NSPasteboard.general.availableType(from: [.init(type)]) != nil
     }
 
-    /// On a queue of its own, not `Task.detached`.
+    /// On a queue of Pastry's own, not `Task.detached`.
     ///
     /// `NSPasteboard.string(forType:)` is synchronous and cannot be
-    /// cancelled, so a task running it holds its thread rather than
-    /// suspending. On the cooperative pool that is one of as many threads as
-    /// the machine has cores — and the poll loop starts another read every
-    /// interval for as long as there is a change it has not consumed. Against
-    /// an application that never answers, the pool is gone within seconds,
-    /// and then nothing in the process that needs it runs: the poll loop, the
-    /// debounced save, the paste, and the deadline in
-    /// `ClipboardMonitor.write(_:)` that is supposed to rescue the paste.
+    /// cancelled, so whatever runs it holds its thread rather than
+    /// suspending. On the cooperative pool that is one of about as many
+    /// threads as the machine has cores, and losing them stops every piece of
+    /// `async` work in the process: the poll loop, the debounced save, the
+    /// paste, and the deadline in `ClipboardMonitor.write(_:)` that is meant
+    /// to rescue the paste.
+    ///
+    /// It takes fewer stuck reads to get there than it looks, and they do not
+    /// come from where you would guess. The poll loop awaits each poll before
+    /// it sleeps, so it never has two reads outstanding — against a provider
+    /// that never answers it makes one read and stays inside it for ever,
+    /// never reaching the sleep. The reads that accumulate come from
+    /// elsewhere: one per paste, from the catch-up in `write(_:)`, and one
+    /// per display sleep and wake, which cancels the loop's task without
+    /// cancelling the read it was inside. So the pool goes after roughly as
+    /// many pastes or wakes as the machine has cores — not after any amount
+    /// of waiting.
     ///
     /// What this does not do is bound the pile-up. A read cannot be
-    /// cancelled, so one that nobody wants any more still has to finish, and
-    /// against a provider that never answers the loop adds another every
-    /// interval. On the cooperative pool that killed the process within
-    /// seconds; here it costs GCD threads, which are far more plentiful and
-    /// whose exhaustion stops further reads rather than everything else.
-    /// What keeps the user's paste out of it is the deadline in
+    /// cancelled, so one nobody wants any more still has to finish; here that
+    /// costs GCD worker threads, which are more plentiful, and leaves the
+    /// cooperative pool the rest of the app's `async` work runs on untouched.
+    /// What keeps the user's paste clear of it is the deadline in
     /// `ClipboardMonitor.write(_:)`.
-    ///
-    /// Not cancellable, as before — awaiting a detached task's value was not
-    /// either. A read nobody wants any more finishes into nothing.
     func string() async -> String? {
-        await withCheckedContinuation { continuation in
-            reads.async {
-                continuation.resume(returning: NSPasteboard.general.string(forType: .string))
-            }
+        let read = self.read
+        return await withCheckedContinuation { continuation in
+            Self.reads.async { continuation.resume(returning: read()) }
         }
     }
 
