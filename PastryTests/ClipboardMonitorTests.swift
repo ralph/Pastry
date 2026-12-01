@@ -56,7 +56,6 @@ private final class FakeClipboard: ClipboardSource {
         return contents
     }
 
-    @discardableResult
     func write(_ text: String) -> Int {
         contents = text
         presentTypes = ["public.utf8-plain-text"]
@@ -318,9 +317,8 @@ struct ClipboardMonitorTests {
         #expect(captured.map(\.text) == ["user copied this a moment later"])
     }
 
-    /// Why the write polls first: see `ClipboardMonitor.write(_:)`. Both of
-    /// Pastry's writes come through it — pasting a chosen clip, and Merge
-    /// All — so this is the plain statement of what the fix claims.
+    /// Why the write polls first: see `ClipboardMonitor.write(_:)`. This is
+    /// the plain statement of what that fix claims.
     @Test("a write does not swallow a change nobody polled yet")
     func writeDoesNotSwallowAnUnpolledChange() async {
         var captured: [Clip] = []

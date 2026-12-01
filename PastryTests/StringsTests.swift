@@ -7,8 +7,8 @@ struct StringsTests {
     // MARK: - The catalog as source
 
     /// Read once for the whole suite. Swift Testing makes a fresh instance
-    /// per test case, and the parameterized test below has 35 of them, so a
-    /// stored property or a throwing initialiser would read the file 35 times
+    /// per test case, and the parameterized test below has 34 of them, so a
+    /// stored property or a throwing initialiser would read the file 34 times
     /// over. A `Result` rather than `try!` so a failure to read it is
     /// reported as a test failure with its own error rather than a crash.
     private static let loaded = Result { try loadCatalog() }

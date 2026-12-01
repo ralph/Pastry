@@ -307,24 +307,6 @@
         }
       }
     },
-    "menu.mergeall.label" : {
-      "comment" : "Menu bar item that joins every clipping into one.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle zusammenführen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merge All"
-          }
-        }
-      }
-    },
     "menu.quit.label" : {
       "comment" : "Menu bar item that quits the application.",
       "extractionState" : "manual",

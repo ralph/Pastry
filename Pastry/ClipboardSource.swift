@@ -25,7 +25,10 @@ protocol ClipboardSource {
     func string() async -> String?
 
     /// Replaces the pasteboard contents, returning the resulting change count.
-    @discardableResult
+    ///
+    /// The count is the point: `ClipboardMonitor.write(_:)` stores it to
+    /// suppress Pastry's own clip, so a caller that drops it has a bug. Not
+    /// discardable, for that reason.
     func write(_ text: String) -> Int
 }
 
@@ -44,7 +47,6 @@ struct SystemClipboard: ClipboardSource {
         }.value
     }
 
-    @discardableResult
     func write(_ text: String) -> Int {
         let pasteboard = NSPasteboard.general
         let changeCount = pasteboard.clearContents()

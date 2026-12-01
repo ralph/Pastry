@@ -18,10 +18,8 @@ watching until they wake, and takes whatever is on the pasteboard then.
 
 Click the scissors in the menu bar for the recent clippings, with a search
 field to filter them. Choosing one pastes it where you were typing. The menu
-also holds **Clear All**, **Merge All** — which joins the whole history into
-one clipping and puts it on the clipboard, ready to paste — **Settings…**,
-**About Pastry**, and **Quit Pastry**, which is the only way to quit an app
-with no Dock icon.
+also holds **Clear All**, **Settings…**, **About Pastry**, and **Quit
+Pastry**, which is the only way to quit an app with no Dock icon.
 
 Or hold **⇧⌘V** and tap **V** to walk back through the history in a bezel on
 screen; let go of the modifiers and the clipping you stopped on is pasted. The
@@ -53,9 +51,10 @@ the wrong place.
 
 The rewrite existed to make the app smaller, so these are absences on purpose,
 not gaps waiting to be filled: no iCloud or cross-device sync, no favourites,
-no appearance settings, no iOS app. Everything that was a preference in Flycut
-but had one sensible answer is now that answer. Nor a language picker — the
-app follows the system.
+no appearance settings, no iOS app, and no merging the history into one
+clipping — it came over from Flycut, and nobody reached for it. Everything
+that was a preference in Flycut but had one sensible answer is now that
+answer. Nor a language picker — the app follows the system.
 
 ## Settings
 

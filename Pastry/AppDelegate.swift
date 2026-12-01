@@ -15,7 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var store = ClipStore()
     private let history = HistoryStore()
     private var saver: DebouncedSaver?
-    private(set) var monitor: ClipboardMonitor?
+    /// Held for ownership rather than use: nothing reads it. The poll loop
+    /// runs itself and the only other caller, the paster's write closure,
+    /// captures the monitor directly.
+    private var monitor: ClipboardMonitor?
     private(set) var paster: Paster?
     private var bezel: BezelController?
     private var hotKey: HotKey?
@@ -100,18 +103,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
-        // One poll before the join covers both halves: catching up only
-        // before the write would keep the clipping but still leave it out of
-        // the joined text.
-        statusMenu.catchUpTheHistory = { [weak self] in await self?.monitor?.poll() }
-        statusMenu.onMerge = { [weak self] clip in
-            guard let self, let paster else { return }
-            if await paster.copy(clip.text) { return }
-            // Logged because the merge otherwise looks like it did nothing:
-            // the joined clipping is in the history, and the menu is where
-            // the user can still reach it.
-            Log.clipboard.info("merge did not reach the pasteboard: a paste held it")
-        }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -284,7 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and the clip would go nowhere. Usually 0.2 s, the focus settle —
         // longer when the write had a clipping to read off the pasteboard
         // first.
-        guard paster?.isHoldingThePasteboard != true else { return }
+        guard paster?.isPasting != true else { return }
         bezel?.hotKeyPressed()
     }
 
@@ -297,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // overlaps one already in flight is dropped, and moving the clip
             // to the top for it would rearrange the history visibly with no
             // pasted text to show for it.
-            if outcome != .pasteboardBusy { store.moveToTop(clip) }
+            if outcome != .alreadyPasting { store.moveToTop(clip) }
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )

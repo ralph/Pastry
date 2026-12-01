@@ -94,9 +94,14 @@ out here. The description field accepts them, which is why it still uses them.
 
 ## Description (4000)
 
-1,837 characters. Held as prose with blank lines between paragraphs — the App
+1,792 characters. Held as prose with blank lines between paragraphs — the App
 Store renders the text verbatim, so it must not carry the hard wrapping this
 document uses.
+
+The Merge All bullet came out on 2026-12-01 with the feature. The record in
+App Store Connect still carries it, because the version on the record still
+has the feature — push this text with the first version that ships without
+it, not before.
 
 ```
 Pastry remembers what you copy, so you can paste something from five minutes ago without going to find it again.
@@ -114,7 +119,6 @@ BUILT FOR PEOPLE WHO COPY ALL DAY
 - Walk the history with the arrow keys, j and k, or the number keys to jump straight to a position.
 - Search your history as you type.
 - Delete a clipping you did not want kept, without leaving the panel.
-- Merge the whole history into one clipping.
 - Choose your own hotkey. It takes effect immediately.
 - Decide how many clippings to keep and how many to show.
 
@@ -200,8 +204,10 @@ Four, uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
 | 3 | the menu filtered by a search | Find it by typing. |
 | 4 | Settings, General | Your history, your limits. |
 
-They are real captures of the shipped app, not mock-ups. How they were made,
-because it will have to be repeated for 0.2.0:
+They are real captures of the shipped app, not mock-ups. Shots 1 and 3 show
+the menu as 0.1.x had it, with a **Merge All** row under Clear All; that row
+is gone from the next version, so both have to be recaptured before it is
+submitted. How they were made, because it will have to be repeated for 0.2.0:
 
 - **A demo history.** The app reads
   `~/Library/Application Support/Pastry/history.json`, so a hand-written one of

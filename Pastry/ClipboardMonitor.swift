@@ -164,6 +164,10 @@ final class ClipboardMonitor {
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.
+    ///
+    /// Internal rather than private for the reason `StatusMenu.searchField`
+    /// is: the polling rules are tested by driving this directly. Inside the
+    /// app it is reached only by the loop and by `write(_:)`.
     func poll() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount

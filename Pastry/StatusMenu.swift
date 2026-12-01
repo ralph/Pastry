@@ -14,24 +14,6 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
     var onOpenPreferences: (() -> Void)?
-    /// The clip a merge produced, so it can be put on the pasteboard. Without
-    /// it a merge looks like nothing happened: the history gains a row whose
-    /// label is the oldest clipping, because that is where the joined text
-    /// starts, and ⌘V still pastes whatever was there before.
-    var onMerge: ((Clip) async -> Void)?
-    /// Brings the history up to date, awaited before a merge reads it.
-    ///
-    /// Merging is the one action here that depends on the history being
-    /// current: it joins every clipping, and the pasteboard may hold one
-    /// nothing has captured yet — which the merge then puts its own text
-    /// over, so a clipping left uncaptured is lost as well as missing from
-    /// the join. What bringing it up to date involves is the clipboard's
-    /// business rather than the menu's, hence a closure.
-    var catchUpTheHistory: (() async -> Void)?
-    /// The merge last started, for tests to await. Internal for the reason
-    /// `searchField` is: a test should drive the real path and then wait for
-    /// it, not guess how long it takes.
-    private(set) var mergeTask: Task<Void, Never>?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -198,7 +180,6 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         menu.addItem(searchFieldItem)
         menu.addItem(.separator())
         addItem(Strings.menuClearAll.text, action: #selector(clearAll), target: self)
-        addItem(Strings.menuMergeAll.text, action: #selector(mergeAll), target: self)
         menu.addItem(.separator())
         addItem(Strings.menuSettings.text, action: #selector(preferences), keyEquivalent: ",", target: self)
         addItem(Strings.menuAbout.text, action: #selector(about), target: self)
@@ -288,18 +269,6 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     @objc private func clearAll() {
         store.clear()
-    }
-
-    /// A task because catching up reads the pasteboard, which suspends. The
-    /// menu has closed by now, so nothing in the app waits on it; it is held
-    /// so that tests can, rather than polling for its effects.
-    @objc private func mergeAll() {
-        mergeTask = Task { [weak self] in
-            guard let self else { return }
-            await catchUpTheHistory?()
-            guard let merged = store.merge() else { return }
-            await onMerge?(merged)
-        }
     }
 
     @objc private func about() {

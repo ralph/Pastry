@@ -17,9 +17,14 @@ struct PasterTests {
     }
 
     /// `duringWrite` runs inside the write, which suspends now that it reads
-    /// the pasteboard first — the same idiom as `FakeClipboard.duringRead`,
-    /// and consumed on its first use for the same reason: a second write
-    /// must not run it again.
+    /// the pasteboard first — the same idiom as `FakeClipboard.duringRead`.
+    ///
+    /// Consumed on first use, which is not idle tidiness: correct code never
+    /// reaches a second write here, because the paste the hook starts is
+    /// refused before writing. A regression that let it through would run the
+    /// hook again and start another paste, and so on — hanging the run
+    /// instead of failing it, which is the opposite of what a mutation check
+    /// is for.
     private func makePaster(
         isTrusted: @escaping () -> Bool,
         recorder: Recorder,
@@ -57,21 +62,6 @@ struct PasterTests {
         #expect(outcome == .pasted)
         #expect(recorder.steps == ["write", "yieldFocus", "sendPaste"])
         #expect(recorder.written == ["hello"])
-    }
-
-    /// `copy(_:)` is the first half of a paste and nothing more. Merging
-    /// makes something to paste; yielding focus and typing it into whatever
-    /// window happens to be key is a different request.
-    @Test("copying writes the text and stops there")
-    func copyWritesWithoutPasting() async {
-        let recorder = Recorder()
-        let paster = makePaster(isTrusted: { true }, recorder: recorder)
-
-        await paster.copy("joined clippings")
-
-        #expect(recorder.steps == ["write"])
-        #expect(recorder.written == ["joined clippings"])
-        #expect(recorder.trustRequests == 0)
     }
 
     @Test("does not ask for permission it already has")
@@ -161,7 +151,7 @@ struct PasterTests {
         let firstOutcome = await first
 
         #expect(firstOutcome == .pasted)
-        #expect(second == .pasteboardBusy)
+        #expect(second == .alreadyPasting)
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
     }
@@ -203,48 +193,8 @@ struct PasterTests {
         let first = await paster?.paste("A")
 
         #expect(first == .pasted)
-        #expect(second == .pasteboardBusy)
+        #expect(second == .alreadyPasting)
         // B never even reached the pasteboard.
         #expect(recorder.written == ["A"])
-    }
-
-    /// A pasted clip sits on the pasteboard written but not yet typed, so
-    /// nothing else may put anything there — Merge All included, which is
-    /// the one other writer. Otherwise the keystroke types the merged text
-    /// into whatever the user was writing.
-    @Test("refuses a copy while a paste holds the pasteboard")
-    func refusesACopyDuringAPaste() async {
-        let recorder = Recorder()
-        var copied: Bool?
-        var paster: Paster?
-        paster = makePaster(
-            isTrusted: { true },
-            recorder: recorder,
-            duringWrite: { copied = await paster?.copy("joined clippings") }
-        )
-
-        #expect(await paster?.paste("A") == .pasted)
-        #expect(copied == false)
-        // The merged text never reached the pasteboard.
-        #expect(recorder.written == ["A"])
-    }
-
-    /// The same hazard from the other side: a copy suspends in its write
-    /// too, and a paste starting inside that window would have its clip
-    /// replaced by the copy's text before the keystroke landed.
-    @Test("refuses a paste while a copy holds the pasteboard")
-    func refusesAPasteDuringACopy() async {
-        let recorder = Recorder()
-        var pasted: PasteOutcome?
-        var paster: Paster?
-        paster = makePaster(
-            isTrusted: { true },
-            recorder: recorder,
-            duringWrite: { pasted = await paster?.paste("A") }
-        )
-
-        #expect(await paster?.copy("joined clippings") == true)
-        #expect(pasted == .pasteboardBusy)
-        #expect(recorder.written == ["joined clippings"])
     }
 }

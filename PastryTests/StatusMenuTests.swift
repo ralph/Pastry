@@ -74,11 +74,10 @@ struct StatusMenuTests {
         #expect(first?.action == nil)
     }
 
-    @Test("offers Clear All, Merge All, Settings, About and Quit")
+    @Test("offers Clear All, Settings, About and Quit")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
         #expect(menu.menu.item(withTitle: Strings.menuClearAll.text) != nil)
-        #expect(menu.menu.item(withTitle: Strings.menuMergeAll.text) != nil)
         #expect(menu.menu.item(withTitle: Strings.menuSettings.text) != nil)
         #expect(menu.menu.item(withTitle: Strings.menuAbout.text) != nil)
         #expect(menu.menu.item(withTitle: Strings.menuQuit.text) != nil)
@@ -150,49 +149,6 @@ struct StatusMenuTests {
         #expect(clipRows(menu).count == 3)
     }
 
-    /// Why the callback exists at all: see `StatusMenu.onMerge`.
-    @Test("merging hands the joined clip over for the pasteboard")
-    func mergeReportsTheJoinedClip() async throws {
-        var merged: [String] = []
-        let (_, menu) = makeMenu(clips: ["older", "newer"])
-        menu.onMerge = { merged.append($0.text) }
-
-        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await menu.mergeTask?.value
-
-        #expect(merged == ["older\nnewer"])
-    }
-
-    /// Below two clips `merge()` does nothing, and nothing is what should
-    /// reach the pasteboard — not the lone clip restamped as Pastry's.
-    @Test("merging one clip hands nothing over")
-    func mergeOfOneReportsNothing() async throws {
-        var merged: [String] = []
-        let (_, menu) = makeMenu(clips: ["only one"])
-        menu.onMerge = { merged.append($0.text) }
-
-        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await menu.mergeTask?.value
-
-        #expect(merged.isEmpty)
-    }
-
-    /// Why the catch-up happens before the join: see
-    /// `StatusMenu.catchUpTheHistory`. Catching up afterwards would leave the
-    /// clipping out of the joined text.
-    @Test("brings the history up to date before joining it")
-    func mergeCatchesUpFirst() async throws {
-        var merged: [String] = []
-        let (store, menu) = makeMenu(clips: ["older", "newer"])
-        menu.catchUpTheHistory = { store.add(Clip.fixture("copied a moment ago")) }
-        menu.onMerge = { merged.append($0.text) }
-
-        choose(try #require(menu.menu.item(withTitle: Strings.menuMergeAll.text)))
-        await menu.mergeTask?.value
-
-        #expect(merged == ["older\nnewer\ncopied a moment ago"])
-    }
-
     @Test("Quit terminates through the responder chain on Command-Q")
     func quitWiring() {
         let (_, menu) = makeMenu()
@@ -233,14 +189,6 @@ struct StatusMenuTests {
         #expect(store.count == 0)
         refresh(menu)
         #expect(menu.menu.items.first?.title == Strings.menuEmptyNoClippings.text)
-    }
-
-    @Test("Merge All joins the history into one clip on top")
-    func mergeAllJoins() async {
-        let (store, menu) = makeMenu(clips: ["first", "second"])
-        choose(menu.menu.item(withTitle: Strings.menuMergeAll.text)!)
-        await menu.mergeTask?.value
-        #expect(store.clips.first?.text == "first\nsecond")
     }
 
     @Test("the delegate callback picks up a clip captured while the menu was closed")

@@ -5,18 +5,16 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## Unreleased
 
+- **Merge All is gone.** It joined the whole history into one clipping. It
+  came over from Flycut rather than being wanted, and went unused: what it
+  cost was a menu row, a string in two languages, and — being the one other
+  thing that wrote to the pasteboard — a share of the care that keeps writes
+  from treading on one another. The rewrite exists to make the app smaller.
 - A clipping copied in the moment before Pastry writes to the pasteboard is
   no longer lost. Choosing a clip replaces what is on the pasteboard, and
   anything copied since the last poll — up to half a second, longer if the
   copy was slow to read — went with it, never reaching the history. Pastry
   now reads the pasteboard before overwriting it, so that clipping is kept.
-  **Merge All** catches up before it joins the history too, so the clipping
-  is in the joined text as well as in the history.
-- **Merge All** now puts the joined text on the clipboard, so ⌘V pastes it.
-  It used to add the merged clipping to the history and stop there, which
-  looked like nothing had happened: the new row is labelled with the oldest
-  clipping, because that is where the joined text starts, and the clipboard
-  still held whatever it held before.
 
 ## 0.1.2 — 2026-12-01
 

@@ -11,8 +11,7 @@ extension Clip {
     ) -> Clip {
         Clip(
             text: text,
-            appName: app,
-            appBundleURL: bundleURL,
+            source: SourceApp(name: app, bundleURL: bundleURL),
             date: Date(timeIntervalSince1970: seconds)
         )
     }
