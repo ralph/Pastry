@@ -117,7 +117,7 @@ Or click the scissors in the menu bar for a list of recent clippings with a sear
 
 BUILT FOR PEOPLE WHO COPY ALL DAY
 
-- Walk the history with the arrow keys, j and k, or the number keys to jump straight to a position.
+- Walk the history with the arrow keys, with j and k, or jump to either end with Home and End.
 - Search your history as you type.
 - Delete a clipping you did not want kept, without leaving the panel.
 - Choose your own hotkey. It takes effect immediately.
@@ -147,10 +147,9 @@ macOS 26 or later. Pasting into other applications uses macOS Accessibility, whi
 | English (U.S.) | this document |
 | German | [metadata-de.md](metadata-de.md) |
 
-German is not on the record yet: 0.1.2 is localized in the app but English-only
-on the store. Adding it needs more than text — screenshots are per-locale and
-are not inherited, so a German set has to be captured from a German system
-language. `metadata-de.md` lists the rest.
+Both are on the record as of 0.2.0. Screenshots are per-locale and are not
+inherited, so German has its own four; `tools/screenshots/README.md` covers
+taking them, and a German system language is not needed for it.
 
 ## URLs
 
@@ -379,16 +378,15 @@ an existing record — pass `--if-exists update` to change one.
 
 ## What's New
 
-**It could not be set for the first release, and that was correct.** Apple
-returned `Attribute 'whatsNew' cannot be edited at this time`, and still did
-with a build attached — so the earlier guess here, that a build would unlock
-it, was wrong. The field exists to tell people what changed since the version
-they already have, and for a first release there is no such version. App Store
-Connect does not show the field for one, and the
-`metadata.required.whats_new` warning from `asc validate` could not be cleared.
+**It still cannot be set, and that is still correct.** Apple returns
+`Attribute 'whatsNew' cannot be edited at this time`. The field exists to tell
+people what changed since the version they already have, and this app has
+never been released — 0.1.2 was withdrawn from review and became 0.2.0, so
+0.2.0 is the first release, not an update. The guess that the *next* version
+would unlock the field was wrong for the same reason: what unlocks it is a
+release, not a version number.
 
-That changes with the next version, which is an update and therefore has one.
-English:
+The copy is written and waiting for the version after this one. English:
 
 ```
 A new icon: a Danish pastry shaped like a clipboard, with a pair of scissors on the icing.
