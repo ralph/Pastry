@@ -36,10 +36,9 @@ private final class FakeClipboard: ClipboardSource {
 
     func string() async -> String? {
         readCount += 1
-        // What was on the pasteboard when the read began. A read is for the
-        // change that prompted it; a copy landing while it is in flight is
-        // the next poll's business, not this one's.
-        let reading = contents
+        // A read is for the change that prompted it, so a copy landing while
+        // it is in flight is the next poll's business, not this one's.
+        let atReadStart = contents
         if let duringRead {
             self.duringRead = nil
             duringRead()
@@ -52,7 +51,7 @@ private final class FakeClipboard: ClipboardSource {
             failNextRead = false
             return nil
         }
-        return reading
+        return atReadStart
     }
 
     @discardableResult
@@ -126,6 +125,18 @@ struct ClipboardMonitorTests {
             onCapture: onCapture
         )
         return (clipboard, monitor)
+    }
+
+    /// Waits for something another task will do, rather than sleeping for a
+    /// guessed interval and hoping. Returns as soon as it is true.
+    private func until(
+        _ condition: () -> Bool,
+        within limit: Duration = .seconds(2)
+    ) async {
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     @Test("captures nothing when the pasteboard has not changed")
@@ -312,6 +323,7 @@ struct ClipboardMonitorTests {
         clipboard.copy("the slow one")
         let parked = Task { await monitor.poll() }
         await until { clipboard.readCount == 1 }
+        #expect(clipboard.readCount == 1, "the first read never parked")
 
         clipboard.copy("copied while that read was still going")
         await monitor.poll()
@@ -322,18 +334,6 @@ struct ClipboardMonitorTests {
     }
 
     // MARK: - Sleeping with the displays
-
-    /// Waits for something the poll loop will do, rather than sleeping for a
-    /// guessed interval and hoping. Returns as soon as it is true.
-    private func until(
-        _ condition: () -> Bool,
-        within limit: Duration = .seconds(2)
-    ) async {
-        let deadline = ContinuousClock.now.advanced(by: limit)
-        while !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-    }
 
     @Test("stops polling while the displays are asleep")
     func pausesWhileTheScreensSleep() {
@@ -439,6 +439,7 @@ struct ClipboardMonitorTests {
         clipboard.holdsTheRead = true
         clipboard.copy("read as the screen went dark")
         await until { clipboard.readCount == 1 }
+        #expect(clipboard.readCount == 1, "the first read never parked")
 
         screens.sleep()
         clipboard.copy("copied while the screen was dark")

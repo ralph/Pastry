@@ -158,16 +158,21 @@ final class ClipboardMonitor {
 
     /// Reads the pasteboard, one read at a time.
     ///
-    /// A second call that arrives while a read is in flight does not read
-    /// alongside it — it asks for another pass instead, which the call
-    /// already running performs once it is done. Overlapping reads would not
-    /// double-capture, because the guard below would throw the later one out;
-    /// that is exactly the problem, since the later one is the newer clip.
+    /// A second call while a read is in flight asks for one more pass rather
+    /// than reading alongside it; the call already running performs that pass
+    /// when it is done. Clips therefore land in the order they were copied,
+    /// which is what a history wants, and `lastChangeCount` is only ever
+    /// moved by one read.
     ///
-    /// They overlap when the displays sleep and wake around a slow read: the
-    /// pause cancels the loop's task but a read already in flight runs on,
-    /// and waking starts a fresh one at once. Both of those are deliberate,
-    /// so the reads have to be the thing that takes turns.
+    /// Overlapping reads would not double-capture — the change-count guard in
+    /// `pollOnce()` throws the later one out — but the later one holds the
+    /// newer clip. Teaching that guard to tell "Pastry wrote mid-read" from
+    /// "another read got there first" was tried and is worse: with reads
+    /// overlapping, an older one landing second rolls `lastChangeCount`
+    /// backwards and the newer clip is captured twice.
+    ///
+    /// They overlap when the displays sleep and wake around a slow read; see
+    /// `stopPolling()`.
     func poll() async {
         guard !isReading else {
             wantsAnotherRead = true
@@ -177,11 +182,11 @@ final class ClipboardMonitor {
         defer { isReading = false }
         repeat {
             wantsAnotherRead = false
-            await readOnce()
+            await pollOnce()
         } while wantsAnotherRead
     }
 
-    private func readOnce() async {
+    private func pollOnce() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount
         guard changeCount != seenBeforeReading else { return }
