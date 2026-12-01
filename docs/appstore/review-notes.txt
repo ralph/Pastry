@@ -25,7 +25,7 @@ HOW TO TEST IT, IN ABOUT A MINUTE
 2. In any application -- TextEdit is fine -- copy two or three different
    pieces of text with Command-C.
 3. Click the scissors icon. The menu lists what you copied, newest first,
-   with a search field at the top that filters as you type.
+   with a search field under the list that filters as you type.
 4. Choose one. It is pasted into the application you were last typing in.
 5. Or, without the menu: hold Shift-Command-V down and tap V repeatedly. A
    panel appears in the middle of the screen showing one clipping at a time,
