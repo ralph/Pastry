@@ -34,9 +34,13 @@ struct SystemClipboardTests {
 
         #expect(!finished, "the read came back while its queue was held")
 
+        // Let it go, so nothing is left suspended. Bounded rather than
+        // awaited: this reads the real pasteboard, and an application that
+        // never answered would otherwise hang the run instead of failing it.
         queue.resume()
-        await read.value
+        await until({ finished }, within: .seconds(5))
         #expect(finished, "the read never came back once the queue was let go")
+        _ = await read.value
     }
 
     /// One queue for every instance, so "one pasteboard read at a time" holds

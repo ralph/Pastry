@@ -34,9 +34,21 @@ protocol ClipboardSource {
 
 struct SystemClipboard: ClipboardSource {
     /// Where the read runs. One queue for every instance by default, so
-    /// "one pasteboard read at a time" is true of the whole process.
+    /// there is one place in the process where pasteboard reads happen.
+    ///
+    /// Concurrent, not serial. Serial was the first attempt and it was
+    /// wrong: a read still waiting on a dead provider would hold up the next
+    /// one, and the next one may be a perfectly readable clipping that the
+    /// catch-up in `ClipboardMonitor.write(_:)` is about to overwrite. It
+    /// would then be lost — which is the bug this app has spent its whole
+    /// history closing, reintroduced to save threads.
+    /// `writeDuringASlowReadKeepsTheCopy` is that exact case, and it would
+    /// have gone on passing: `FakeClipboard` is not serial, so the test
+    /// would have modelled an ordering the real source no longer allowed.
     static let sharedReads = DispatchQueue(
-        label: "de.rvdh.Pastry.pasteboard-reads", qos: .userInitiated
+        label: "de.rvdh.Pastry.pasteboard-reads",
+        qos: .userInitiated,
+        attributes: .concurrent
     )
 
     private let reads: DispatchQueue
@@ -67,10 +79,14 @@ struct SystemClipboard: ClipboardSource {
     /// debounced save, the paste, and the deadline in
     /// `ClipboardMonitor.write(_:)` that is supposed to rescue the paste.
     ///
-    /// Serial, which also bounds the pile-up: a read still waiting on a dead
-    /// provider stops the next one starting, so one stuck read costs one
-    /// thread and one queued successor rather than one thread per interval
-    /// for ever. The deadline is what keeps that from holding a paste up.
+    /// What this does not do is bound the pile-up. A read cannot be
+    /// cancelled, so one that nobody wants any more still has to finish, and
+    /// against a provider that never answers the loop adds another every
+    /// interval. On the cooperative pool that killed the process within
+    /// seconds; here it costs GCD threads, which are far more plentiful and
+    /// whose exhaustion stops further reads rather than everything else.
+    /// What keeps the user's paste out of it is the deadline in
+    /// `ClipboardMonitor.write(_:)`.
     ///
     /// Not cancellable, as before — awaiting a detached task's value was not
     /// either. A read nobody wants any more finishes into nothing.
