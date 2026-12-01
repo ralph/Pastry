@@ -258,7 +258,8 @@ struct ClipStoreTests {
     /// schedule a whole-history write on, for instance, every pasteboard poll
     /// that turned out to hold nothing worth keeping.
     @Test("stays silent when a mutation changes nothing", arguments: [
-        "whitespace", "removeAbsent", "moveAbsent", "sameRememberCount",
+        "whitespace", "removeAbsent", "moveAbsent", "moveFirst",
+        "sameRememberCount",
     ])
     func staysSilentWhenNothingChanges(mutation: String) {
         let store = ClipStore()
@@ -274,6 +275,7 @@ struct ClipStoreTests {
             store.rememberCount = unchanged
         case "removeAbsent": store.remove(Clip.fixture("never added"))
         case "moveAbsent": store.moveToTop(Clip.fixture("never added"))
+        case "moveFirst": store.moveToTop(Clip.fixture("only"))
         default: Issue.record("unknown mutation \(mutation)")
         }
 

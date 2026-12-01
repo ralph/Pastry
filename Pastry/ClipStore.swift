@@ -110,8 +110,12 @@ final class ClipStore {
     /// since it read it. Choosing a clip is also not copying it afresh — the
     /// bezel shows when the text was first copied, so re-adding it through
     /// `add(_:)`, which stamps the current date, would be wrong.
+    /// Already at the top is not a move, so nothing is announced: that is
+    /// what lets `ClipChoice.choose` promote a clip on both sides of a paste
+    /// and pay for the second call only when something arrived in between.
     func moveToTop(_ clip: Clip) {
         guard let index = clips.firstIndex(where: { $0.text == clip.text }) else { return }
+        guard index != 0 else { return }
         let existing = clips.remove(at: index)
         clips.insert(existing, at: 0)
         onChange?(.routine)

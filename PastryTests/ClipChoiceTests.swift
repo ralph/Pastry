@@ -4,16 +4,19 @@ import Testing
 @Suite("ClipChoice")
 @MainActor
 struct ClipChoiceTests {
-    /// The reason the promotion comes first. With the history full, a capture
-    /// during the paste trims the oldest row — and that is the clip being
-    /// pasted, if the user chose the oldest row. Promoting afterwards would
-    /// find it already gone: pasted, and then lost from the history.
+    /// Both halves of the promotion, in one history.
+    ///
+    /// Promoting only afterwards loses the clip: with the history full, the
+    /// capture trims the oldest row, which is the one being pasted, and there
+    /// is then nothing left to promote. Promoting only beforehand keeps it
+    /// but leaves the capture above it, and the pasted clip is meant to end
+    /// up on top.
     ///
     /// The capture is driven from inside the write because that is where the
     /// real one happens: `ClipboardMonitor.write(_:)` polls the pasteboard
     /// before replacing it.
-    @Test("promotes the chosen clip before pasting, so a capture cannot trim it")
-    func promotesBeforePasting() async {
+    @Test("keeps the chosen clip, and keeps it on top, when a capture lands mid-paste")
+    func promotesAroundThePaste() async {
         let store = ClipStore(rememberCount: 2)
         store.add(Clip.fixture("the one being chosen"))
         store.add(Clip.fixture("newer"))
@@ -26,7 +29,7 @@ struct ClipChoiceTests {
         )
 
         #expect(outcome == .pasted)
-        #expect(store.clips.map(\.text) == ["copied a moment ago", "the one being chosen"])
+        #expect(store.clips.map(\.text) == ["the one being chosen", "copied a moment ago"])
     }
 
     /// A choice made while a paste is in flight reaches the pasteboard not at

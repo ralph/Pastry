@@ -7,17 +7,26 @@ import Foundation
 /// nothing under a test run and so cannot be driven by one; here the two
 /// collaborators are parameters, which is what makes the order checkable.
 enum ClipChoice {
-    /// Promotes the clip, then pastes it.
+    /// Promotes the clip, pastes it, and promotes it again.
     ///
-    /// Promoting comes first. Pasting captures whatever is on the pasteboard
-    /// before replacing it — `ClipboardMonitor.write(_:)` polls, so that a
-    /// clipping copied a moment ago is not destroyed — and a capture into a
-    /// full history trims the oldest row. If the user chose the oldest row,
-    /// that is this clip: it would be pasted and then dropped from the
-    /// history, with the promotion afterwards finding nothing to promote.
-    /// Promoting first puts it out of the trim's reach. It also means the
-    /// history reflects the choice at once, rather than after a read that
-    /// can take seconds.
+    /// Twice, because the paste captures. `ClipboardMonitor.write(_:)` polls
+    /// the pasteboard before replacing it, so that a clipping copied a moment
+    /// ago is not destroyed, and that capture lands in the middle of this.
+    ///
+    /// **Before**, because a capture into a full history trims the oldest
+    /// row. If the user chose the oldest row, that is this clip: it would be
+    /// pasted and then dropped from the history, with a promotion afterwards
+    /// finding nothing left to promote. Promoting first puts it out of the
+    /// trim's reach, and means the history reflects the choice at once rather
+    /// than after a read that can take seconds.
+    ///
+    /// **After**, because the capture goes in at the top. Promoting only
+    /// beforehand would leave the clipping that arrived during the paste
+    /// sitting above the one the user just pasted — and "move pasted item to
+    /// top of stack" is the behaviour this app was specified to keep, so the
+    /// next tap of the hotkey would offer the wrong clip. `moveToTop(_:)`
+    /// returns without announcing anything when the clip is already first,
+    /// which is every paste that captured nothing.
     ///
     /// Nothing is promoted for a paste that will be refused outright: it is
     /// dropped without reaching the pasteboard, and moving the clip for it
@@ -47,6 +56,8 @@ enum ClipChoice {
     ) async -> PasteOutcome {
         guard !paster.isPasting else { return .alreadyPasting }
         store.moveToTop(clip)
-        return await paster.paste(clip.text)
+        let outcome = await paster.paste(clip.text)
+        store.moveToTop(clip)
+        return outcome
     }
 }
