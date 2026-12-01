@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// Watches the pasteboard and reports newly copied text as a `Clip`.
@@ -24,8 +23,7 @@ final class ClipboardMonitor {
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
-    private let screenNotifications: NotificationCenter
-    private var screenObservers: [any NSObjectProtocol] = []
+    private let screens: any ScreenSleep
     /// Whether the owner wants this monitor running, which is not the same as
     /// whether it is polling: the displays going to sleep pauses the loop
     /// without stopping the monitor.
@@ -40,16 +38,14 @@ final class ClipboardMonitor {
         frontmostApp: @escaping () -> SourceApp? = { SystemFrontmostApp.current() },
         now: @escaping () -> Date = Date.init,
         interval: Duration = .milliseconds(500),
-        // NSWorkspace's own centre, which is not `NotificationCenter.default`
-        // and cannot be posted to from outside the system — hence the seam.
-        screenNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        screens: any ScreenSleep = SystemScreenSleep(),
         onCapture: @escaping (Clip) -> Void
     ) {
         self.source = source
         self.frontmostApp = frontmostApp
         self.now = now
         self.interval = interval
-        self.screenNotifications = screenNotifications
+        self.screens = screens
         self.onCapture = onCapture
         self.lastChangeCount = source.changeCount
     }
@@ -57,15 +53,14 @@ final class ClipboardMonitor {
     func start() {
         guard !isStarted else { return }
         isStarted = true
-        observeScreens()
+        watchTheScreens()
         startPolling()
     }
 
     func stop() {
         isStarted = false
         stopPolling()
-        for observer in screenObservers { screenNotifications.removeObserver(observer) }
-        screenObservers = []
+        screens.stopWatching()
     }
 
     /// Pauses the loop while the displays are asleep.
@@ -79,42 +74,23 @@ final class ClipboardMonitor {
     /// then, so the current contents still arrive — only the values in
     /// between are gone, which for a dark screen is close to hypothetical.
     ///
-    /// `screensDidSleep` rather than `willSleep`: a machine can sit awake
-    /// with its display off for hours, and that is the stretch worth having.
-    /// It also means a laptop in clamshell mode driving an external display
-    /// never pauses, because its screens have not slept.
-    private func observeScreens() {
-        screenObservers = [
-            screenNotifications.addObserver(
-                forName: NSWorkspace.screensDidSleepNotification,
-                object: nil,
-                // No queue, so each runs where it is posted — the main
-                // thread, which is where NSWorkspace posts these.
-                queue: nil
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.stopPolling()
-                    // Logged because the pause is otherwise invisible: the
-                    // only sign of it is a clip that was never captured.
-                    Log.clipboard.info("displays asleep, pausing the watch")
-                }
+    /// No "is it still started" guard on waking: `stop()` stops the watch, so
+    /// a monitor stopped while the screens were dark is not there to be woken.
+    private func watchTheScreens() {
+        screens.watch(
+            onSleep: { [weak self] in
+                guard let self else { return }
+                stopPolling()
+                // Logged because the pause is otherwise invisible: the only
+                // sign of it is a clip that was never captured.
+                Log.clipboard.info("displays asleep, pausing the watch")
             },
-            screenNotifications.addObserver(
-                forName: NSWorkspace.screensDidWakeNotification,
-                object: nil,
-                queue: nil
-            ) { [weak self] _ in
-                // No "is it still started" guard: `stop()` takes these
-                // observers off, so a monitor stopped while the screens were
-                // dark is not here to be woken.
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.startPolling()
-                    Log.clipboard.info("displays awake, watching again")
-                }
-            },
-        ]
+            onWake: { [weak self] in
+                guard let self else { return }
+                startPolling()
+                Log.clipboard.info("displays awake, watching again")
+            }
+        )
     }
 
     private func startPolling() {
