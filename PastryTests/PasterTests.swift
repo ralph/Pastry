@@ -167,6 +167,10 @@ struct PasterTests {
 
         #expect(await paster.paste("hello", into: 1111) == .focusMoved)
         #expect(!recorder.steps.contains("sendPaste"))
+        // Nor was focus yielded and the settle waited out for a keystroke
+        // that was never going to be sent: the question is asked as soon as
+        // the write is done.
+        #expect(!recorder.steps.contains("yieldFocus"))
         // The clip still reached the pasteboard, so ⌘V by hand works.
         #expect(recorder.written == ["hello"])
     }
@@ -213,5 +217,17 @@ struct PasterTests {
         let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 4242 })
 
         #expect(await paster.paste("hello") == .pasted)
+    }
+
+    /// Nothing in front is not somebody else. Every other test in this file
+    /// takes the fixture's default of no frontmost process, but always with
+    /// no target either, where the check stops before it looks — so this is
+    /// the only one that reaches the combination.
+    @Test("sends the keystroke when nothing at all is in front")
+    func sendsTheKeystrokeWhenNothingIsInFront() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { nil })
+
+        #expect(await paster.paste("hello", into: 1111) == .pasted)
     }
 }

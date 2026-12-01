@@ -60,4 +60,27 @@ struct ClipChoiceTests {
         #expect(store.clips.map(\.text) == ["newer", "older"])
         #expect(recorder.written == ["newer"])
     }
+
+    /// The target has to survive the trip. Dropping it here leaves the check
+    /// in `Paster` perfectly good and perfectly unreachable, which is what
+    /// the suite allowed until this test: the production wiring is the one
+    /// part of this feature `AppDelegateTests` cannot reach.
+    @Test("hands the paste's target on to the paster")
+    func passesTheTargetOn() async {
+        let store = ClipStore()
+        store.add(Clip.fixture("chosen"))
+        let recorder = Paster.Recorder()
+        // In front is something other than the target the choice was made for.
+        let paster = Paster.fixture(recorder: recorder, frontmostAppPID: { 4242 })
+
+        let outcome = await ClipChoice.choose(
+            Clip.fixture("chosen"), in: store, with: paster, into: 1111
+        )
+
+        #expect(outcome == .focusMoved)
+        // Withheld, not dropped: the clip reached the pasteboard, so ⌘V by
+        // hand still pastes what the user chose.
+        #expect(recorder.written == ["chosen"])
+        #expect(!recorder.steps.contains("sendPaste"))
+    }
 }

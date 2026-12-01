@@ -31,7 +31,9 @@ enum ClipChoice {
     /// Nothing is promoted for a paste that will be refused outright: it is
     /// dropped without reaching the pasteboard, and moving the clip for it
     /// would rearrange the history visibly with no pasted text to show for
-    /// it. `isPasting` is read rather than taken from the outcome because the
+    /// it. That is `.alreadyPasting` only. A paste withheld because focus
+    /// moved on — `.focusMoved` — did reach the pasteboard, so the clip is
+    /// promoted for it, and ⌘V by hand still pastes what the user chose. `isPasting` is read rather than taken from the outcome because the
     /// answer is needed before the promotion, which an outcome cannot give.
     /// Why reading it early is sound — the flag is claimed before the first
     /// suspension — is in `Paster.paste(_:)`, which also makes the refusal
