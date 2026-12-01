@@ -21,7 +21,7 @@ it uses the words the app itself uses, taken from
 | the bezel | **Übersicht** (`settings.hotkeys.recorder.label` is "Übersicht aufrufen") |
 | modifiers | **Sondertasten** |
 | to paste | **einfügen** |
-| Accessibility | **Bedienungshilfen**, which is Apple's own term |
+| Accessibility | **Bedienungshilfen** — Apple's own term, and the one row *not* taken from the catalog: the app never names the permission in any language |
 
 **The app addresses the user as `du`, not `Sie`** — see
 `settings.hotkeys.hint.footer` ("Halte die Sondertasten gedrückt…") and
@@ -56,30 +56,43 @@ repeating the name.
 ## Keywords (100 characters)
 
 ```
-einfügen,kopieren,zwischenspeicher,textbaustein,menüleiste,tastenkürzel,tastatur,produktiv,text
+einfügen,kopieren,zwischenspeicher,textbaustein,menüleiste,tastaturkürzel,tastatur,text,schnipsel
 ```
 
-95 characters. German needs a different list, not a translation of the English
+97 characters. German needs a different list, not a translation of the English
 one:
 
 - **`zwischenablage`** is in the name, so Apple indexes it already — the same
   reason the English list leaves out `clipboard`. `zwischenspeicher` is the
   near-synonym that is *not* in the name, and is what people actually type.
 - **`verlauf`** is in the subtitle, so it is left out for the same reason.
-- **`textbaustein`** is the established German term for a snippet. `schnipsel`
-  is the colloquial one and was dropped for length; it is the first thing to
-  add back if a character budget appears.
-- **`umlauts count as one character`** — `einfügen` is 8, not 9.
+- **`textbaustein`** is the established German term for a snippet and
+  `schnipsel` the colloquial one. Both are here; people type either.
+- **`tastaturkürzel`**, not the shorter `tastenkürzel`, because that is the
+  word the app uses. Four characters to keep the listing and the interface
+  saying the same thing.
+- **No equivalent of the English `productivity`.** `produktivität` costs 14
+  characters and would not earn them: the app is in the Productivity
+  category, which Apple indexes on its own, and bare `produktiv` does not
+  match `Produktivität` — Apple does not stem across that pair.
+- **Umlauts count as one character** — `einfügen` is 8, not 9.
 - No `Flycut` or `Jumpcut`, for the reason given in `metadata.md`: naming a
   competitor or predecessor risks App Store Review 2.3.7.
 
 ## Promotional text (170)
 
 ```
-Pastry merkt sich alles, was du kopierst. Umschalt-Befehl-V halten, durch den Verlauf blättern, loslassen zum Einfügen. Keine Cloud, keine Telemetrie, kein Konto.
+Pastry merkt sich, was du kopierst. Umschalt-Befehl-V halten, durch den Verlauf blättern, loslassen zum Einfügen. Keine Synchronisierung, keine Analysedaten.
 ```
 
-162 characters. **The modifier symbols are spelled out here on purpose.**
+157 characters. Not **merkt sich alles**, which an earlier draft said: it is
+not true — concealed clippings are skipped, nothing is captured while the
+displays sleep, and the history is capped — and the description two fields
+later says so itself. The English does not claim it either.
+
+The closing clause matches the description's wording rather than reaching for
+"Keine Cloud, keine Telemetrie": the same promise, said the same way in both
+places people see side by side. **The modifier symbols are spelled out here on purpose.**
 Apple rejects `⇧` and `⌘` in this field with `An attribute value has invalid
 characters`, which the English copy ran into first. German spells them
 `Umschalt` and `Befehl`, which is what macOS itself calls them. The
@@ -90,13 +103,13 @@ description field accepts the symbols, and uses them.
 ```
 Pastry merkt sich, was du kopierst. So fügst du etwas von vor fünf Minuten wieder ein, ohne es noch einmal suchen zu müssen.
 
-Es lebt in der Menüleiste. Sonst steht es dir nirgends im Weg.
+Pastry sitzt in der Menüleiste. Sonst steht es dir nirgends im Weg.
 
 ZWEI WEGE ZURÜCK
 
-Halte ⇧⌘V und tippe V, um in einer Übersicht auf dem Bildschirm durch deinen Verlauf zu blättern. Lass die Sondertasten los, und der Eintrag, bei dem du stehen geblieben bist, wird dort eingefügt, wo du gerade geschrieben hast. Eine Handbewegung, und deine Hände bleiben auf der Tastatur.
+Halte ⇧⌘V und tippe V, um in einer Übersicht auf dem Bildschirm durch deinen Verlauf zu blättern. Lass die Sondertasten los, und der Eintrag, bei dem du stehen geblieben bist, wird dort eingefügt, wo du gerade geschrieben hast. Ein Griff, und deine Hände bleiben auf der Tastatur.
 
-Oder klicke auf die Schere in der Menüleiste: eine Liste der letzten Einträge, mit einem Suchfeld zum Filtern.
+Oder klicke auf die Schere in der Menüleiste: eine Liste der letzten Einträge mit einem Suchfeld zum Filtern.
 
 FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 
@@ -104,31 +117,42 @@ FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 - Durchsuche deinen Verlauf, während du tippst.
 - Lösche einen Eintrag, den du nicht behalten wolltest, ohne die Übersicht zu verlassen.
 - Wähle dein eigenes Tastaturkürzel. Es gilt sofort.
-- Entscheide, wie viele Einträge behalten und wie viele angezeigt werden.
+- Entscheide, wie viele Einträge Pastry behält und wie viele es im Menü zeigt.
 
-LEISE VON ANFANG AN
+LEISE MIT ABSICHT
 
-Pastry hat keinen Netzwerkzugriff. Es sendet nichts irgendwohin, hat kein Konto, keine Synchronisierung und keine Analyse. Deine Zwischenablage verlässt deinen Mac nicht, und ihr Inhalt landet nie im Systemprotokoll.
+Pastry hat keinen Netzwerkzugriff. Es schickt nichts nach draußen, hat kein Konto, keine Synchronisierung und keine Analysedaten. Deine Zwischenablage verlässt deinen Mac nicht, und ihr Inhalt landet nie im Systemprotokoll.
 
 Einträge, die eine App als vertraulich kennzeichnet — meist Passwortfelder —, werden übersprungen und nie gespeichert.
 
-Dein Verlauf liegt in einem Ordner, den nur du lesen kannst, und übersteht einen Neustart. Was du löschst, verschwindet sofort von der Festplatte und nicht erst irgendwann später.
+Dein Verlauf liegt in einem Ordner, den nur du lesen kannst, und ist nach dem nächsten Start von Pastry wieder da. Was du löschst, verschwindet sofort von der Festplatte und nicht erst irgendwann später.
 
 OPEN SOURCE
 
-Pastry ist MIT-lizenziert und vollständig lesbar — samt der Entscheidungen hinter dem Entwurf und der Fehler, die auf dem Weg gemacht wurden. Es ist eine Neuentwicklung von Flycut in Swift, das auf Jumpcut aufbaute.
+Pastry ist MIT-lizenziert und vollständig lesbar — samt den Entscheidungen hinter dem Entwurf und den Fehlern, die auf dem Weg gemacht wurden. Es ist Flycut, neu in Swift geschrieben; Flycut selbst baute auf Jumpcut auf.
 
 VORAUSSETZUNGEN
 
-macOS 26 oder neuer. Zum Einfügen in andere Apps nutzt Pastry die Bedienungshilfen von macOS, die du einmal erlaubst, wenn Pastry zum ersten Mal danach fragt. Ohne sie landet ein gewählter Eintrag trotzdem in der Zwischenablage — du drückst dann selbst ⌘V.
+macOS 26 oder neuer. Zum Einfügen in andere Apps nutzt Pastry die Bedienungshilfen von macOS. Den Zugriff erlaubst du einmal, wenn Pastry zum ersten Mal danach fragt. Ohne ihn landet der Eintrag, den du wählst, trotzdem in der Zwischenablage — du drückst dann selbst ⌘V.
 ```
 
-Deliberately not a sentence-for-sentence translation. Two differences worth
+Deliberately not a sentence-for-sentence translation. The differences worth
 knowing about:
 
-- The English says "It is one gesture, and your hands never leave the
-  keyboard". German has no comfortable equivalent of that use of "gesture", so
-  it reads "Eine Handbewegung, und deine Hände bleiben auf der Tastatur".
+- "It is one gesture, and your hands never leave the keyboard" became "Ein
+  Griff, und deine Hände bleiben auf der Tastatur". An earlier draft had "Eine
+  Handbewegung", which cancels itself out: one hand movement, and your hands
+  stay put.
+- "Quiet by design" is "LEISE MIT ABSICHT". "VON ANFANG AN" would turn
+  deliberateness into chronology.
+- "a Swift rewrite of Flycut" is "Flycut, neu in Swift geschrieben".
+  "Neuentwicklung" is the corporate word and reads like a press release.
+- **"walk back through your history" is just "durch deinen Verlauf
+  blättern"**, without the "back". `zurückblättern` would be more faithful —
+  but the app's own `settings.hotkeys.hint.footer` has exactly the same gap,
+  and making the listing more precise than the interface is the drift this
+  whole document exists to avoid. Change both or neither. The heading
+  "ZWEI WEGE ZURÜCK" carries the direction in the meantime.
 - "Merge All" is absent from both, because it is absent from the app.
 
 ## What's New (4000)
@@ -138,11 +162,15 @@ For the version that drops Merge All. English is in `metadata.md`.
 ```
 „Alle zusammenführen“ ist weg. Es fügte den ganzen Verlauf zu einem Eintrag zusammen, kam aus Flycut, ohne dass es jemand wollte, und wurde nicht benutzt.
 
-Zwei Wege, auf denen ein Eintrag verloren gehen konnte, sind behoben. Was du kurz vor einem Einfügen kopiert hast, ging bisher verloren, statt behalten zu werden. Und wenn du bei vollem Verlauf den ältesten Eintrag eingefügt hast, verschwand er aus der Liste, statt nach oben zu wandern.
+Zwei Fehler, durch die ein Eintrag verloren gehen konnte, sind behoben. Was du kopiert hast, kurz bevor Pastry selbst in die Zwischenablage geschrieben hat, ging bisher verloren, statt behalten zu werden. Und wenn du bei vollem Verlauf den ältesten Eintrag eingefügt hast, verschwand er aus der Liste, statt nach oben zu wandern.
 ```
 
 The German quotation marks are „…“, not "…". The removed menu item was called
 "Alle zusammenführen" in the app, so that is what it is called here.
+
+Not "Zwei Wege … sind behoben", which an earlier draft had: a *Weg* is not
+something one fixes, only the fault is. English carries "two ways a clipping
+could go missing are fixed"; German does not.
 
 ## URLs
 
