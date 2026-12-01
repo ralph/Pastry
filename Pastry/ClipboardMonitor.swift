@@ -23,12 +23,6 @@ final class ClipboardMonitor {
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
-    /// True from the start of a read until it has finished acting on what it
-    /// read, so a second caller knows to queue rather than join.
-    private var isReading = false
-    /// Set by that second caller. One flag rather than a count: the pasteboard
-    /// has one current value, so two queued passes would read it twice.
-    private var wantsAnotherRead = false
     private let screens: any ScreenSleep
     /// Whether the owner wants this monitor running, which is not the same as
     /// whether it is polling: the displays going to sleep pauses the loop
@@ -156,37 +150,8 @@ final class ClipboardMonitor {
         lastChangeCount = source.write(text)
     }
 
-    /// Reads the pasteboard, one read at a time.
-    ///
-    /// A second call while a read is in flight asks for one more pass rather
-    /// than reading alongside it; the call already running performs that pass
-    /// when it is done. Clips therefore land in the order they were copied,
-    /// which is what a history wants, and `lastChangeCount` is only ever
-    /// moved by one read.
-    ///
-    /// Overlapping reads would not double-capture — the change-count guard in
-    /// `pollOnce()` throws the later one out — but the later one holds the
-    /// newer clip. Teaching that guard to tell "Pastry wrote mid-read" from
-    /// "another read got there first" was tried and is worse: with reads
-    /// overlapping, an older one landing second rolls `lastChangeCount`
-    /// backwards and the newer clip is captured twice.
-    ///
-    /// They overlap when the displays sleep and wake around a slow read; see
-    /// `stopPolling()`.
+    /// Reads the pasteboard, and captures what is on it if it is new.
     func poll() async {
-        guard !isReading else {
-            wantsAnotherRead = true
-            return
-        }
-        isReading = true
-        defer { isReading = false }
-        repeat {
-            wantsAnotherRead = false
-            await pollOnce()
-        } while wantsAnotherRead
-    }
-
-    private func pollOnce() async {
         let changeCount = source.changeCount
         let seenBeforeReading = lastChangeCount
         guard changeCount != seenBeforeReading else { return }
@@ -199,11 +164,24 @@ final class ClipboardMonitor {
 
         let read = await source.string()
 
-        // Reading suspends, and write(_:) can land while it does — choosing a
-        // menu row does exactly that. Its change count is the current one now,
-        // so writing this poll's older count back would un-suppress the paste
-        // and capture Pastry's own clip on the next cycle.
+        // Reading suspends, and two things can happen while it does.
+        //
+        // One is `write(_:)` — choosing a menu row does exactly that. Its
+        // change count is the current one now, so writing this poll's older
+        // count back would un-suppress the paste and capture Pastry's own
+        // clip on the next cycle. This also catches another poll having
+        // captured the same change first, which leaves the count moved while
+        // the pasteboard itself has not.
         guard lastChangeCount == seenBeforeReading else { return }
+
+        // The other is somebody copying. `NSPasteboard` reads what is on it
+        // when the read runs, not what was on it when this poll decided to
+        // read, so the text that came back may belong to the newer change —
+        // which is why Apple's own advice is to compare the change count
+        // either side of a read. It cannot be told apart from the older text,
+        // so it is not worth guessing: drop it, and the next poll takes the
+        // newer change knowing what it is reading.
+        guard source.changeCount == changeCount else { return }
 
         guard let text = read else {
             // A writer bumps the change count with clearContents() before it

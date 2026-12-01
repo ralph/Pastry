@@ -36,9 +36,6 @@ private final class FakeClipboard: ClipboardSource {
 
     func string() async -> String? {
         readCount += 1
-        // A read is for the change that prompted it, so a copy landing while
-        // it is in flight is the next poll's business, not this one's.
-        let atReadStart = contents
         if let duringRead {
             self.duringRead = nil
             duringRead()
@@ -51,7 +48,7 @@ private final class FakeClipboard: ClipboardSource {
             failNextRead = false
             return nil
         }
-        return atReadStart
+        return contents
     }
 
     @discardableResult
@@ -311,26 +308,29 @@ struct ClipboardMonitorTests {
         #expect(captured.map(\.text) == ["user copied this a moment later"])
     }
 
-    /// Two reads at once cannot double-capture — the guard in `poll()` throws
-    /// the later one out — which is the problem, because the later one holds
-    /// the newer clip. So they take turns instead.
-    @Test("a read arriving during another waits its turn rather than being lost")
-    func readsTakeTurns() async {
+    /// A read the pasteboard moved under cannot be trusted: `NSPasteboard`
+    /// returns what is on it when the read runs, so the text may belong to
+    /// the newer change and there is no telling it from the older one. It is
+    /// dropped, and the next poll takes the newer change knowing what it is.
+    @Test("drops a read that a copy overtook, and takes the copy next")
+    func dropsAReadOvertakenByACopy() async {
         var captured: [Clip] = []
         let (clipboard, monitor) = makeMonitor { captured.append($0) }
 
         clipboard.holdsTheRead = true
-        clipboard.copy("the slow one")
+        clipboard.copy("the one being read")
         let parked = Task { await monitor.poll() }
         await until { clipboard.readCount == 1 }
         #expect(clipboard.readCount == 1, "the first read never parked")
 
-        clipboard.copy("copied while that read was still going")
-        await monitor.poll()
+        clipboard.copy("the copy that overtook it")
         clipboard.releaseTheRead()
         await parked.value
+        #expect(captured.isEmpty)
 
-        #expect(captured.map(\.text) == ["the slow one", "copied while that read was still going"])
+        await monitor.poll()
+
+        #expect(captured.map(\.text) == ["the copy that overtook it"])
     }
 
     // MARK: - Sleeping with the displays
@@ -422,11 +422,11 @@ struct ClipboardMonitorTests {
     }
 
     /// The case this was filed for: a slow read spanning a display sleep and
-    /// the wake after it. The pause leaves that read running and the wake
-    /// starts another at once, so without turns the clip sitting on the
-    /// pasteboard at wake — the one the pause promises still arrives — is
-    /// exactly the one thrown away.
-    @Test("keeps both clips when the displays sleep and wake during a slow read")
+    /// the wake after it, which is the one way two reads can be in flight
+    /// together — the pause leaves the first running and the wake starts
+    /// another at once. The clip waiting on the pasteboard at wake arrives,
+    /// once, and the overtaken read adds nothing.
+    @Test("takes the clip waiting at wake exactly once, over a slow read")
     func sleepAndWakeDuringASlowRead() async {
         var captured: [Clip] = []
         let screens = FakeScreens()
@@ -446,11 +446,42 @@ struct ClipboardMonitorTests {
         screens.wake()
         clipboard.releaseTheRead()
 
-        await until { captured.count == 2 }
-        #expect(captured.map(\.text) == [
-            "read as the screen went dark",
-            "copied while the screen was dark",
-        ])
+        await until { !captured.isEmpty }
+        // Long enough for several more polls, so a second capture would show.
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(captured.map(\.text) == ["copied while the screen was dark"])
+    }
+
+    /// Two reads can be in flight for the same change: a slow read, the
+    /// displays sleeping and waking, and nobody copying in between. The first
+    /// to finish captures, and the second must not capture it again — which
+    /// the change count cannot tell on its own, the pasteboard not having
+    /// moved. That is what the older of the two guards is for.
+    @Test("captures one change once, even read twice")
+    func overlappingReadsOfOneChange() async {
+        var captured: [Clip] = []
+        let screens = FakeScreens()
+        let (clipboard, monitor) = makeMonitor(interval: .milliseconds(10), screens: screens) {
+            captured.append($0)
+        }
+        monitor.start()
+        defer { monitor.stop() }
+
+        clipboard.holdsTheRead = true
+        clipboard.copy("copied once")
+        await until { clipboard.readCount == 1 }
+        #expect(clipboard.readCount == 1, "the first read never parked")
+
+        screens.sleep()
+        screens.wake()
+        clipboard.releaseTheRead()
+
+        await until { !captured.isEmpty }
+        // Long enough for several more polls, so a second capture would show.
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(captured.map(\.text) == ["copied once"])
     }
 
     /// Waking polls at once rather than an interval later — see
