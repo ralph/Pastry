@@ -3,6 +3,15 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## Unreleased
+
+- **Choosing a clipping need not paste it.** A new setting in Settings →
+  General, on by default, so nothing changes unless you turn it off. Off, a
+  chosen clipping goes to the clipboard and stops there, for when the place it
+  is going is not the place you are standing. With it off Pastry also stops
+  asking for Accessibility permission, because it no longer needs one: there
+  is no keystroke to send.
+
 ## 0.2.0 — 2026-12-01
 
 Two fewer ways to do things, and a paste that goes where you meant it.

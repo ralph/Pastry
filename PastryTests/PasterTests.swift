@@ -17,6 +17,52 @@ struct PasterTests {
         #expect(recorder.written == ["hello"])
     }
 
+    /// The setting the bezel's own behaviour hangs on: off, a chosen clipping
+    /// goes to the clipboard and stops there.
+    @Test("copies without typing when immediate pasting is off")
+    func copiesOnlyWhenAsked() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(pastesImmediately: { false }, recorder: recorder)
+
+        #expect(await paster.paste("hello") == .copiedOnly)
+        // The whole point: the clipping is on the pasteboard.
+        #expect(recorder.written == ["hello"])
+        #expect(!recorder.steps.contains("sendPaste"))
+    }
+
+    /// Off, nothing is going to be typed — so Pastry has no business hiding
+    /// itself, waiting out the focus settle, or asking for a permission it
+    /// is not about to use.
+    @Test("asks for nothing it does not need when immediate pasting is off")
+    func copiesOnlyWithoutSideEffects() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(
+            isTrusted: { false },
+            pastesImmediately: { false },
+            recorder: recorder
+        )
+
+        #expect(await paster.paste("hello") == .copiedOnly)
+        #expect(recorder.trustRequests == 0)
+        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(recorder.steps == ["write"])
+    }
+
+    /// Read per paste, not captured at construction, so the setting applies to
+    /// the next clipping rather than the next launch.
+    @Test("follows the setting as it changes")
+    func followsTheSetting() async {
+        let recorder = Paster.Recorder()
+        nonisolated(unsafe) var immediately = true
+        let paster = Paster.fixture(pastesImmediately: { immediately }, recorder: recorder)
+
+        #expect(await paster.paste("first") == .pasted)
+        immediately = false
+        #expect(await paster.paste("second") == .copiedOnly)
+        immediately = true
+        #expect(await paster.paste("third") == .pasted)
+    }
+
     @Test("does not ask for permission it already has")
     func doesNotPromptWhenTrusted() async {
         let recorder = Paster.Recorder()

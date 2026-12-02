@@ -6,6 +6,11 @@ enum PasteOutcome: String, Equatable {
     case copiedWithoutPermission
     /// Permission was granted, but the event stream refused the keystroke.
     case keystrokeFailed
+    /// The user asked for this: "Paste immediately" is off, so the clipping
+    /// was put on the clipboard and nothing was typed. Not a failure, and not
+    /// silent in the way `focusMoved` is — it is the setting doing what it
+    /// says.
+    case copiedOnly
     /// Abandoned before the keystroke, so nothing was typed anywhere.
     case cancelled
     /// Another paste was still in flight; this one did nothing at all.
@@ -42,6 +47,7 @@ enum PasteOutcome: String, Equatable {
 @MainActor
 final class Paster {
     private let write: (String) async -> Void
+    private let pastesImmediately: () -> Bool
     private let frontmostAppPID: () -> pid_t?
     private let yieldFocus: () -> Void
     private let sendPaste: () -> Bool
@@ -58,6 +64,10 @@ final class Paster {
 
     init(
         write: @escaping (String) async -> Void,
+        /// Read on every paste rather than captured once, so turning the
+        /// setting off takes effect on the next clipping and not the next
+        /// launch.
+        pastesImmediately: @escaping () -> Bool = { true },
         frontmostAppPID: @escaping () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
@@ -68,6 +78,7 @@ final class Paster {
         delay: Duration = .milliseconds(200)
     ) {
         self.write = write
+        self.pastesImmediately = pastesImmediately
         self.frontmostAppPID = frontmostAppPID
         self.yieldFocus = yieldFocus
         self.sendPaste = sendPaste
@@ -120,6 +131,13 @@ final class Paster {
         // The clip goes on the pasteboard either way: without permission the
         // user can still paste it by hand, which is far better than nothing.
         await write(text)
+
+        // Before anything is asked about focus or permission, because when
+        // the answer is no none of it applies: nothing is going to be typed,
+        // so it does not matter who is in front, Pastry has no reason to hide
+        // itself, and there is no keystroke to need permission for. Asking
+        // for Accessibility here would be asking for something unused.
+        guard pastesImmediately() else { return .copiedOnly }
 
         // Asked here as well as at the end, because the write is the long
         // part and this is the earliest moment the answer is knowable. It

@@ -34,6 +34,7 @@ final class Preferences {
     private var storedDisplayCount: Int
     private var storedLaunchAtLogin: Bool
     private var storedHotKey: HotKeyCombination
+    private var storedPastesImmediately: Bool
 
     var rememberCount: Int {
         get { storedRememberCount }
@@ -43,6 +44,27 @@ final class Preferences {
     var displayCount: Int {
         get { storedDisplayCount }
         set { assign(newValue, to: \.storedDisplayCount, key: Key.displayCount) }
+    }
+
+    /// Whether choosing a clipping also pastes it.
+    ///
+    /// On by default, because pasting is what the application is for. Off puts
+    /// the clipping on the clipboard and stops there, which is what you want
+    /// when the place it is going is not the place you are standing — another
+    /// window, another app, a field you have not clicked into yet.
+    ///
+    /// Announces nothing through `onChange`. Everything else there has to be
+    /// applied to something that already exists — the store's cap, the menu's
+    /// length, the registered hotkey — whereas `Paster` reads this through a
+    /// closure every time it pastes, so there is nothing to apply and
+    /// announcing it would re-register the hotkey for no reason.
+    var pastesImmediately: Bool {
+        get { storedPastesImmediately }
+        set {
+            guard newValue != storedPastesImmediately else { return }
+            storedPastesImmediately = newValue
+            defaults.set(newValue, forKey: Key.pastesImmediately)
+        }
     }
 
     /// Whether Pastry starts at login.
@@ -105,6 +127,7 @@ final class Preferences {
         defaults.register(defaults: [
             Key.rememberCount: Self.defaultRememberCount,
             Key.displayCount: Self.defaultDisplayCount,
+            Key.pastesImmediately: true,
         ])
         // Clamped on the way in as well as on the way out: these are ordinary
         // defaults keys and anything at all can have written them.
@@ -113,6 +136,7 @@ final class Preferences {
         storedLaunchAtLogin = loginItem.isEnabled
         loginItemNeedsApproval = loginItem.needsApproval
         storedHotKey = HotKeyCombination(defaults: defaults) ?? .commandShiftV
+        storedPastesImmediately = defaults.bool(forKey: Key.pastesImmediately)
     }
 
     /// Records that Carbon refused the combination, and puts back the one
@@ -201,5 +225,6 @@ final class Preferences {
         static let rememberCount = "rememberCount"
         static let displayCount = "displayCount"
         static let appliedDefaultLoginItem = "appliedDefaultLoginItem"
+        static let pastesImmediately = "pasteImmediately"
     }
 }

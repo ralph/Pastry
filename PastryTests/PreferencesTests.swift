@@ -12,6 +12,9 @@ struct PreferencesTests {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
         #expect(preferences.rememberCount == 40)
         #expect(preferences.displayCount == 30)
+        // On: pasting is what the application is for, and an upgrade must not
+        // quietly take it away from anyone.
+        #expect(preferences.pastesImmediately)
     }
 
     @Test("remembers what it was set to")
@@ -20,10 +23,28 @@ struct PreferencesTests {
         let first = Preferences(defaults: defaults, loginItem: FakeLoginItem())
         first.rememberCount = 12
         first.displayCount = 7
+        first.pastesImmediately = false
 
         let second = Preferences(defaults: defaults, loginItem: FakeLoginItem())
         #expect(second.rememberCount == 12)
         #expect(second.displayCount == 7)
+        #expect(!second.pastesImmediately)
+    }
+
+    /// Everything else in here announces itself so the app can apply it. This
+    /// one has nothing to apply — the paster asks for it per paste — and
+    /// announcing would re-register the hotkey on every toggle.
+    @Test("announces nothing when immediate pasting is toggled")
+    func togglingAnnouncesNothing() {
+        let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
+        var announcements = 0
+        preferences.onChange = { announcements += 1 }
+
+        preferences.pastesImmediately = false
+        #expect(announcements == 0)
+
+        preferences.rememberCount = 11
+        #expect(announcements == 1, "a count still announces, so the handler is wired")
     }
 
     /// A stepper cannot produce these, but `defaults write` from the command

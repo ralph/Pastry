@@ -40,6 +40,8 @@ enum Strings: String, CaseIterable {
     case settingsLaunchAtLogin = "settings.general.launchatlogin.label"
     case settingsLoginItemOpen = "settings.general.loginitem.open.button"
     case settingsLoginItemPending = "settings.general.loginitem.pending.label"
+    case settingsPasteImmediately = "settings.general.pasteimmediately.label"
+    case settingsPasteImmediatelyFooter = "settings.general.pasteimmediately.footer"
     case settingsRememberLabel = "settings.general.remember.label"
     case settingsHotKeysHint = "settings.hotkeys.hint.footer"
     case settingsHotKeysNeedsModifier = "settings.hotkeys.needsmodifier.footer"
