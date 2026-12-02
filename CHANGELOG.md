@@ -3,7 +3,9 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
-## Unreleased
+## 0.2.1 — 2026-12-02
+
+Pasting is now yours to turn off.
 
 - **Choosing a clipping need not paste it.** A new setting in Settings →
   General, on by default, so nothing changes unless you turn it off. Off, a
