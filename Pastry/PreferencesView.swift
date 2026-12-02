@@ -34,6 +34,14 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                Toggle(Strings.settingsPasteImmediately.text, isOn: $preferences.pastesImmediately)
+            } footer: {
+                Text(Strings.settingsPasteImmediatelyFooter.text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle(Strings.settingsLaunchAtLogin.text, isOn: $preferences.launchAtLogin)
                 if preferences.loginItemNeedsApproval {
                     // macOS answers register() with "waiting for approval"

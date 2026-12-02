@@ -31,6 +31,7 @@ extension Paster {
     @MainActor
     static func fixture(
         isTrusted: @escaping () -> Bool = { true },
+        pastesImmediately: @escaping () -> Bool = { true },
         recorder: Recorder,
         keystrokeSucceeds: Bool = true,
         delay: Duration = .zero,
@@ -46,6 +47,7 @@ extension Paster {
                 recorder.duringWrite = nil
                 await hook()
             },
+            pastesImmediately: pastesImmediately,
             frontmostAppPID: frontmostAppPID,
             yieldFocus: { recorder.steps.append("yieldFocus") },
             sendPaste: {

@@ -153,7 +153,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
-        paster = Paster(write: { text in await monitor.write(text) })
+        paster = Paster(
+            write: { text in await monitor.write(text) },
+            // Weak, because the delegate owns the preferences and the paster
+            // alike; defaulting to true means a paste never silently stops
+            // working if the preferences have gone away.
+            pastesImmediately: { [weak self] in self?.preferences?.pastesImmediately ?? true }
+        )
     }
 
     /// How long to let activation settle before putting the menu back up.

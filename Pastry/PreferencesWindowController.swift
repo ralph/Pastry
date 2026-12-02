@@ -71,9 +71,17 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // force: true because this window is not resizable, and without it
         // AppKit declines to apply a saved frame to a window that cannot be
         // resized — so the position would never come back.
+        let fitting = window.contentLayoutRect.size
         if !window.setFrameUsingName(Self.frameName, force: true) {
             window.center()
         }
+        // The saved frame is the one the window had when it was last closed,
+        // which was sized for the content of whatever version saved it. Add a
+        // row to this window and every existing installation reopens it at
+        // the old height with the new row cut off — seen exactly that way
+        // when "Paste immediately" went in. So the position is restored and
+        // the size is not.
+        window.setContentSize(fitting)
         window.setFrameAutosaveName(Self.frameName)
         // Closing must not destroy it: it is reopened from the menu and from
         // ⌘,, and show() hands back the same window each time.
