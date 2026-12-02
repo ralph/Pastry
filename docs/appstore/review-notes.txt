@@ -45,6 +45,10 @@ behalf, and that is the only thing it uses it for.
 Declining is not a dead end. The chosen clipping still goes onto the system
 clipboard; you press Command-V yourself.
 
+Settings also has a "Paste immediately" switch, on by default. Turned off,
+Pastry puts the clipping on the clipboard and stops there -- and then it never
+asks for Accessibility at all, because it has no keystroke to send.
+
 NO ACCOUNT, NO NETWORK, NO EXTERNAL SERVICES
 
 There is nothing to sign in to and no demo account to ask for. Pastry has no

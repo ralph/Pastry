@@ -118,6 +118,7 @@ Or click the scissors in the menu bar for a list of recent clippings with a sear
 BUILT FOR PEOPLE WHO COPY ALL DAY
 
 - Walk the history with the arrow keys, with j and k, or jump to either end with Home and End.
+- Or turn off pasting altogether: choosing a clipping then only puts it on the clipboard, and you paste it yourself.
 - Search your history as you type.
 - Delete a clipping you did not want kept, without leaving the panel.
 - Choose your own hotkey. It takes effect immediately.

@@ -114,6 +114,7 @@ Oder klicke auf die Schere in der Menüleiste: eine Liste der letzten Einträge 
 FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 
 - Blättere mit den Pfeiltasten, mit j und k, oder springe mit Pos1 und Ende an den Anfang oder das Ende.
+- Oder schalte das Einfügen ganz ab: Ein gewählter Eintrag landet dann nur in der Zwischenablage, und du fügst ihn selbst ein.
 - Durchsuche deinen Verlauf, während du tippst.
 - Lösche einen Eintrag, den du nicht behalten wolltest, ohne die Übersicht zu verlassen.
 - Wähle dein eigenes Tastaturkürzel. Es gilt sofort.
