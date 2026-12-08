@@ -163,9 +163,10 @@ taking them, and a German system language is not needed for it.
 **The record still has `pastry.rvdh.de` for all three.** The site moved with
 ralph/Pastry#43, while 0.2.1 was in review and its fields were locked, so the
 new URLs go in with the next version. Until then the old domain is redirected
-to the new one at the DNS provider, outside this repository: it has to keep
-the path, because `/support/` and `/privacy/` are what the record links to,
-and it has to answer HTTPS.
+to the new one by [ralph/pastry-redirect](https://github.com/ralph/pastry-redirect),
+a second Pages site: it keeps the path, because `/support/` and `/privacy/` are
+what the record links to, and it answers HTTPS, which DNS Made Easy's own
+redirection cannot.
 `.github/workflows/site.yml` builds `site/` and publishes it to GitHub Pages,
 served over HTTPS at `pastry.saltybytes.de` — a DNS CNAME to `ralph.github.io`,
 with the custom domain set on the repository itself, because an Actions deploy

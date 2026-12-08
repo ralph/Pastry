@@ -201,7 +201,10 @@ publishes the build to GitHub Pages on a push to `main`. It is live at
 [pastry.saltybytes.de](https://pastry.saltybytes.de/), which is where the App
 Store record's marketing, support and privacy URLs should point — see
 `docs/appstore/metadata.md` for where they still do not. The old domain,
-`pastry.rvdh.de`, is redirected to it by the DNS provider, not by Pages.
+`pastry.rvdh.de`, is a second Pages site,
+[ralph/pastry-redirect](https://github.com/ralph/pastry-redirect), which sends
+every path to the same path here. DNS Made Easy's own HTTP redirection would
+have been simpler, but it has no certificate, so it cannot answer HTTPS.
 
 To work on it: `npm ci` and `npm run dev` in `site/`. The landing page's motion
 lives in `site/src/scripts/motion.ts`, and every element it animates is drawn
