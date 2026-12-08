@@ -65,6 +65,9 @@ jobs:
 
           def resolve(page, ref):
               """Where a reference points, or None if it leaves the site."""
+              # A query or fragment names no file: `?v=2` on the favicon is
+              # there to bust browser caches, not to point anywhere else.
+              ref = re.split(r"[?#]", ref, maxsplit=1)[0] or ref
               if ref.startswith(origin):
                   target = root / ref[len(origin):]
               elif ref.startswith(("http://", "https://", "#", "mailto:", "data:")):
