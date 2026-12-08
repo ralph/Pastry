@@ -1,9 +1,10 @@
 name: Site
 
-# The site in site/, an Astro project built to site/dist — the landing page,
-# and the support and privacy pages whose URLs are on the App Store record. A dead privacy policy URL is a
-# straightforward App Store rejection, which is why the links are checked
-# on every pull request that touches the site rather than only on deploy.
+# The site in site/, an Astro project built to site/dist — the landing
+# page, and the support and privacy pages whose URLs are on the App Store
+# record. A dead privacy policy URL is a straightforward App Store
+# rejection, which is why the links are checked on every pull request that
+# touches the site rather than only on deploy.
 #
 # It is served at pastry.saltybytes.de, which takes two things, and the CNAME
 # is only one of them:

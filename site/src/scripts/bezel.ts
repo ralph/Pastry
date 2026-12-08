@@ -47,4 +47,6 @@ export const tap = () => show(index + 1);
 document.getElementById('key-v-static')!.hidden = true;
 document.getElementById('try')!.hidden = false;
 key.hidden = false;
+// Announced only once somebody taps: the scroll-triggered demo in motion.ts would otherwise be read out unasked.
+key.addEventListener('click', () => bezel.setAttribute('aria-live', 'polite'), { once: true });
 key.addEventListener('click', tap);

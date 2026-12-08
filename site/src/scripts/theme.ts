@@ -9,8 +9,17 @@ const buttons = document.querySelectorAll<HTMLButtonElement>('[data-theme-pick]'
 
 const effective = () => root.dataset.theme ?? (dark.matches ? 'dark' : 'light');
 
+// The browser's own chrome follows the page too: both theme-color metas take the chosen background, or go back
+// to the one their media query picks.
+const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+const background = { light: '#fffaf8', dark: '#171114' } as const;
+
 function show() {
   const now = effective();
+  metas.forEach((meta) => {
+    const own = meta.media.includes('dark') ? background.dark : background.light;
+    meta.content = root.dataset.theme ? background[now as 'light' | 'dark'] : own;
+  });
   buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.themePick === now)));
 }
 

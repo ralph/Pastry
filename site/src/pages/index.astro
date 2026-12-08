@@ -76,7 +76,7 @@ const clip = clips[shown];
         </div>
       </div>
       <div class="flex justify-center rounded-[28px] bg-icing px-4 py-12">
-        <div id="bezel" class="w-[440px] max-w-full rounded-[22px] bg-bezel px-6 pt-[22px] pb-[18px] text-[#f6eef0] shadow-[0_30px_60px_rgb(30_10_20/0.35)]" aria-live="polite" data-clips={JSON.stringify(clips)} data-shown={shown}>
+        <div id="bezel" class="w-[440px] max-w-full rounded-[22px] bg-bezel px-6 pt-[22px] pb-[18px] text-[#f6eef0] shadow-[0_30px_60px_rgb(30_10_20/0.35)]" data-clips={JSON.stringify(clips)} data-shown={shown}>
           <div class="mb-3 flex justify-between text-xs font-semibold uppercase tracking-[.08em] text-band-accent">
             <span id="bezel-app">{clip.app}</span><span id="bezel-pos">{shown + 1} of {clips.length}</span>
           </div>
