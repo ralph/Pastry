@@ -45,6 +45,9 @@ function hero(context: gsap.Context) {
 }
 
 function keys() {
+  // Not again once somebody has driven the bezel themselves: this runs anew when "reduce motion" goes back off,
+  // and would wind the bezel back from wherever they left it. Their first tap is what turns aria-live on.
+  if (document.getElementById('bezel')!.hasAttribute('aria-live')) return;
   // ⇧ and ⌘ go down one after the other, V taps twice and the bezel walks back with it, from one clipping before
   // the one the HTML shows to that one. The keys are drawn held, which is how this ends.
   const up = { y: -4, borderBottomWidth: 5, backgroundColor: 'var(--color-surface)' };
