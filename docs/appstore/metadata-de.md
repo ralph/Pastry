@@ -181,14 +181,14 @@ could go missing are fixed"; German does not.
 
 | Field | Value |
 | --- | --- |
-| Marketing URL | `https://pastry.rvdh.de/` |
-| Support URL | `https://pastry.rvdh.de/support/` |
-| Privacy Policy URL | `https://pastry.rvdh.de/privacy/` |
+| Marketing URL | `https://pastry.saltybytes.de/` |
+| Support URL | `https://pastry.saltybytes.de/support/` |
+| Privacy Policy URL | `https://pastry.saltybytes.de/privacy/` |
 
 The same three as English, because **the site is English-only**. Apple accepts
 that — a support page in another language is not a rejection reason — but a
 German listing pointing at English pages is a visible seam. Translating
-`site/support/` and `site/privacy/` is the obvious follow-up and is not a
+the support and privacy pages is the obvious follow-up and is not a
 blocker for submitting.
 
 ## What a second locale needs beyond text

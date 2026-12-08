@@ -156,15 +156,20 @@ taking them, and a German system language is not needed for it.
 
 | Field | Value |
 | --- | --- |
-| Marketing URL | `https://pastry.rvdh.de/` |
-| Support URL | `https://pastry.rvdh.de/support/` |
-| Privacy Policy URL | `https://pastry.rvdh.de/privacy/` |
+| Marketing URL | `https://pastry.saltybytes.de/` |
+| Support URL | `https://pastry.saltybytes.de/support/` |
+| Privacy Policy URL | `https://pastry.saltybytes.de/privacy/` |
 
-All three are set on the record and **all three resolve**.
-`.github/workflows/site.yml` publishes `site/` to GitHub Pages, served over
-HTTPS at `pastry.rvdh.de` — a DNS CNAME to `ralph.github.io`, with the custom
-domain set on the repository itself, because an Actions deploy does not read
-the artifact's `CNAME` file.
+**The record still has `pastry.rvdh.de` for all three.** The site moved with
+ralph/Pastry#43, while 0.2.1 was in review and its fields were locked, so the
+new URLs go in with the next version. Until then the old domain is redirected
+to the new one at the DNS provider, outside this repository: it has to keep
+the path, because `/support/` and `/privacy/` are what the record links to,
+and it has to answer HTTPS.
+`.github/workflows/site.yml` builds `site/` and publishes it to GitHub Pages,
+served over HTTPS at `pastry.saltybytes.de` — a DNS CNAME to `ralph.github.io`,
+with the custom domain set on the repository itself, because an Actions deploy
+does not read the artifact's `CNAME` file.
 
 Apple accepted the URLs without reachability checks at this stage. Review will
 not: a dead privacy policy URL fails it.

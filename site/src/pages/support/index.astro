@@ -1,0 +1,53 @@
+---
+// On the App Store record as the Support URL.
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Support — Pastry" description="How to get help with Pastry, and answers to the common questions.">
+  <article class="prose">
+    <h1>Support</h1>
+    <p class="lead">Something not working, or missing?</p>
+    <p class="mt-6">
+      <a href="https://github.com/ralph/Pastry/issues">Open an issue on GitHub.</a> That is the only support channel, and it is a real one.
+    </p>
+
+    <h2>Common things</h2>
+    <dl>
+      <div>
+        <dt>Nothing pastes</dt>
+        <dd>First check Settings › General: <b>Paste immediately</b> may be off, which puts the clipping on the
+        clipboard and leaves the pasting to you. If it is on, Pastry needs Accessibility permission — look in System
+        Settings › Privacy &amp; Security › Accessibility and make sure Pastry is listed and ticked. Without it the
+        clipping still goes onto your clipboard, so ⌘V by hand always works.</dd>
+      </div>
+      <div>
+        <dt>Nothing pastes, and the permission looks granted</dt>
+        <dd>If you have switched between the download here and the App Store version, macOS is probably holding the
+        permission for the other one. It records which copy was granted, and the two are signed differently, so the
+        switch can stay on while the copy you are running is refused. Select Pastry in that list, remove it with the
+        minus button, add <code>/Applications/Pastry.app</code> again, then quit and reopen Pastry.</dd>
+      </div>
+      <div>
+        <dt>The hotkey does nothing</dt>
+        <dd>Another app may have claimed it. macOS does not report hotkey conflicts, so both apps can hold the same
+        combination and both react. Change Pastry's in Settings › Hotkeys.</dd>
+      </div>
+      <div>
+        <dt>Where did it go?</dt>
+        <dd>Pastry has no Dock icon — it lives in the menu bar as a pair of scissors. If your menu bar is full, it may
+        be hidden behind the overflow chevron.</dd>
+      </div>
+      <div>
+        <dt>How do I quit it?</dt>
+        <dd>Quit Pastry, in its menu. ⌘Q while the menu is open.</dd>
+      </div>
+      <div>
+        <dt>Where is my history kept?</dt>
+        <dd>In Application Support, in a directory only you can read. Clear All empties it immediately.</dd>
+      </div>
+    </dl>
+
+    <h2>Requirements</h2>
+    <p>macOS 26 or later, Apple silicon or Intel. Pastry is signed and notarized by Apple, so it opens without a
+    Gatekeeper warning.</p>
+  </article>
+</Base>
