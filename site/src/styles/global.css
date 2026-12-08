@@ -41,9 +41,21 @@
   --color-on-band-muted: #d9c8cd;
   --color-band-accent: #ff9fb0;
   --color-bezel: rgb(30 22 25 / 0.88);
+  /* The pulled plug on that band. */
+  --color-wire: #6d5c61;
+  --color-plug: #3a2d32;
+  --color-socket: #2a1e23;
+  --color-spark: #f0b964;
 
   --shadow-soft: 0 1px 2px light-dark(rgb(60 20 30 / 0.06), rgb(0 0 0 / 0.5)),
     0 18px 40px light-dark(rgb(60 20 30 / 0.1), rgb(0 0 0 / 0.45));
+}
+
+/* The page's column: nav, sections and footer line up on it. */
+@utility wrap {
+  margin-inline: auto;
+  max-width: 1200px;
+  padding-inline: max(4vw, 18px);
 }
 
 @layer base {

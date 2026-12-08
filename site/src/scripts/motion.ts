@@ -1,9 +1,14 @@
 // The landing page's animations. Every element is in its end state in the HTML; this script only moves it there,
 // with gsap.from() and fromTo(), never to() out of a hidden state. With "reduce motion" on, it does nothing, and
 // the one endless loop runs only while it is on screen.
+//
+// Everything is built inside one gsap.matchMedia() context. Reverting it — when "reduce motion" comes on, or from
+// the hero's stop button — kills every tween and ScrollTrigger and restores every inline style it set, so the
+// page is back in its drawn end state without a list of what to reset.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { show } from './bezel';
+import { shown } from '../data/clips';
 
 const root = document.documentElement;
 
@@ -16,7 +21,7 @@ const whileVisible = (trigger: string | Element, ...loops: gsap.core.Animation[]
     onToggle: (self) => loops.forEach((loop) => (self.isActive ? loop.play() : loop.pause())),
   });
 
-function hero() {
+function hero(context: gsap.Context) {
   // 1. The clippings drop into place, the crumb trails run to the pastry, and the pastry gives a little.
   //    If this script came so late that the head's fallback already showed the picture, it stays as it is.
   const fresh = root.classList.contains('js-intro');
@@ -34,14 +39,14 @@ function hero() {
   const bob = cards.map((card, i) =>
     gsap.to(card, { y: i % 2 ? 7 : -7, duration: 2.4 + i * 0.5, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true }),
   );
-  if (fresh) intro.eventCallback('onComplete', () => whileVisible('.hero', ...bob));
+  // Created later, so added to the context explicitly: a revert must find it too.
+  if (fresh) intro.eventCallback('onComplete', () => context.add(() => whileVisible('.hero', ...bob)));
   else whileVisible('.hero', ...bob);
 }
 
 function keys() {
   // ⇧ and ⌘ go down one after the other, V taps twice and the bezel walks back with it, from one clipping before
   // the one the HTML shows to that one. The keys are drawn held, which is how this ends.
-  const shown = Number(document.getElementById('bezel')!.dataset.shown);
   const up = { y: -4, borderBottomWidth: 5, backgroundColor: 'var(--color-surface)' };
   const press = (target: string) => gsap.fromTo(target, up, { y: 0, borderBottomWidth: 1, backgroundColor: 'var(--color-icing)', duration: 0.08, ease: 'power1.in', clearProps: 'all' });
   const tap = () =>
@@ -93,30 +98,21 @@ function unplugged() {
     .from('.spark', { opacity: 0, scale: 0.4, transformOrigin: '0% 50%', duration: 0.25, stagger: 0.06, ease: 'back.out(3)' }, '-=.35');
 }
 
-/**
- * Stops every animation for good and puts each element back in its drawn end state: from the hero's "stop"
- * button, or when the visitor turns on "reduce motion" while the page is open.
- */
-function stop() {
-  ScrollTrigger.killAll();
-  gsap.globalTimeline.clear();
-  gsap.set(['.clip-card', '.trail', '#hero-icon', '#key-shift', '#key-cmd', '#key-v', '.feature', '#cable', '#plug', '.spark', '#bezel-text'], {
-    clearProps: 'all',
-  });
-  show(Number(document.getElementById('bezel')!.dataset.shown));
-  root.classList.remove('js-intro');
-  document.getElementById('still')!.hidden = true;
-}
-
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-if (!reduce.matches) {
-  gsap.registerPlugin(ScrollTrigger);
-  hero();
+gsap.registerPlugin(ScrollTrigger);
+const motion = gsap.matchMedia();
+const still = document.getElementById('still') as HTMLButtonElement;
+motion.add('(prefers-reduced-motion: no-preference)', (context) => {
+  hero(context);
   keys();
   features();
   unplugged();
-  const still = document.getElementById('still') as HTMLButtonElement;
   still.hidden = false;
-  still.addEventListener('click', stop, { once: true });
-  reduce.addEventListener('change', (event) => event.matches && stop(), { once: true });
-}
+  return () => {
+    // The bezel's own roll and whatever clipping the demo left it on are not the context's: put them back too.
+    show(shown);
+    root.classList.remove('js-intro');
+    still.hidden = true;
+  };
+});
+// For good, unlike the media query, which builds it all again if "reduce motion" goes back off.
+still.addEventListener('click', () => motion.revert(), { once: true });

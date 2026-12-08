@@ -5,9 +5,9 @@ const { home } = Astro.props;
 const link = 'max-sm:hidden font-medium text-[15px] text-muted no-underline hover:text-ink';
 const pick = 'flex h-9 w-11 cursor-pointer items-center justify-center rounded-full text-ink aria-pressed:bg-icing';
 ---
-<nav class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-3 px-[max(4vw,18px)] py-5" aria-label="Main">
+<nav class="wrap flex flex-wrap items-center gap-x-6 gap-y-3 py-5" aria-label="Main">
   <a class="mr-auto flex items-center gap-2.5 font-display text-2xl font-extrabold tracking-tight text-ink no-underline hover:text-ink" href={home ? '#top' : '/'}>
-    <img src="/assets/pastry-256.png" alt="" width="36" height="36" />Pastry
+    <img src="/assets/pastry-72.webp" alt="" width="36" height="36" />Pastry
   </a>
   {home && (
     <>

@@ -96,34 +96,28 @@ jobs:
                   target = target / "index.html"
               return target.resolve()
 
-          problems = []
-          # Astro's `site` makes every canonical and og:url; the CNAME is
-          # what Pages serves. Two places, so check they agree.
-          config = Path("site/astro.config.mjs").read_text()
-          if f"site: '{origin.rstrip('/')}'" not in config:
-              problems.append(f"site/astro.config.mjs: site is not {origin.rstrip('/')}, which public/CNAME names")
+          problems, referenced = [], set()
 
-          referenced = set()
+          def check(source, ref):
+              target = resolve(source, ref)
+              if target is None:
+                  return
+              referenced.add(target)
+              if not target.exists():
+                  problems.append(f"{source}: {ref} -> missing")
+
           for page in sorted(root.rglob("*.html")):
               text = page.read_text(encoding="utf-8")
               for ref in links.findall(text) + [u for _, u in social.findall(text)]:
-                  target = resolve(page, ref)
-                  if target is None:
-                      continue
-                  referenced.add(target)
-                  if not target.exists():
-                      problems.append(f"{page}: {ref} -> missing")
+                  check(page, ref)
           for sheet in sorted(root.rglob("*.css")):
               for ref in css_urls.findall(sheet.read_text(encoding="utf-8")):
-                  target = resolve(sheet, ref)
-                  if target is None:
-                      continue
-                  referenced.add(target)
-                  if not target.exists():
-                      problems.append(f"{sheet}: {ref} -> missing")
+                  check(sheet, ref)
 
           # The social preview has to be absolute and on this domain, or no
           # scraper resolves it and shared links render without an image.
+          # og:url is built from `site` in astro.config.mjs, so this also
+          # holds that to the CNAME.
           found = dict(social.findall((root / "index.html").read_text(encoding="utf-8")))
           for prop in ("og:image", "og:url"):
               if prop not in found:
@@ -133,11 +127,9 @@ jobs:
 
           # Anything shipped but unreachable is weight on a page people wait
           # for. Two icons were already sitting here that nothing used.
-          # The font licences are shipped because the licence asks for it, and
+          # The font licences ship beside assets/, in licenses/, because
           # nothing links to them.
           for asset in sorted(p for p in (root / "assets").rglob("*") if p.is_file()):
-              if asset.name.startswith("OFL-"):
-                  continue
               if asset.resolve() not in referenced:
                   problems.append(f"{asset}: shipped but referenced by nothing")
 
