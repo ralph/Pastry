@@ -1,0 +1,196 @@
+/* The Pastry website. Tokens live in @theme, so Tailwind utilities (bg-surface, text-muted, font-display, …) use
+   them. Every colour is a light-dark() pair, which follows `color-scheme`: the system's choice by default, or
+   the one the switch in the nav stored, which the head script in Base.astro sets as data-theme before paint. */
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/assets/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin.woff2') format('woff2');
+}
+
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: light-dark(#fffaf8, #171114);
+  --color-surface: light-dark(#ffffff, #211a1d);
+  --color-ink: light-dark(#231a1d, #f6eef0);
+  --color-muted: light-dark(#6d5c61, #b6a2a8);
+  --color-line: light-dark(#f0dfe2, #352b2f);
+  /* Raspberry. White on the light one is 4.9:1; the dark one is pale, so what sits on it is ink, not white. */
+  --color-accent: light-dark(#c2415c, #ff9fb0);
+  --color-on-accent: light-dark(#ffffff, #231a1d);
+  --color-icing: light-dark(#ffeef1, #2d2025);
+  /* Crust: decoration only, never text. */
+  --color-crust: light-dark(#e9a645, #f0b964);
+
+  /* The "Quiet by design" band and the bezel are dark in both themes. */
+  --color-band: light-dark(#231a1d, #0f0b0d);
+  --color-on-band: #fff4f6;
+  --color-on-band-muted: #d9c8cd;
+  --color-band-accent: #ff9fb0;
+  --color-bezel: rgb(30 22 25 / 0.88);
+
+  --shadow-soft: 0 1px 2px light-dark(rgb(60 20 30 / 0.06), rgb(0 0 0 / 0.5)),
+    0 18px 40px light-dark(rgb(60 20 30 / 0.1), rgb(0 0 0 / 0.45));
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font: 17px/1.6 var(--font-sans);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  a {
+    color: var(--color-accent);
+  }
+  a:hover {
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  code {
+    font: 0.9em var(--font-mono);
+  }
+}
+
+@layer components {
+  /* An inline key, as in "hold ⇧⌘V". */
+  .k {
+    font: 600 14px/1 var(--font-mono);
+    background: var(--color-icing);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+  /* A big keycap. .down is held. */
+  .keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px;
+    height: 56px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line);
+    border-bottom-width: 5px;
+    font: 600 22px/1 var(--font-sans);
+  }
+  .keycap.down {
+    border-bottom-width: 1px;
+    transform: translateY(4px);
+    background: var(--color-icing);
+  }
+  button.keycap {
+    cursor: pointer;
+  }
+  button.keycap:hover {
+    border-color: var(--color-accent);
+  }
+  .eyebrow {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  /* The support and privacy pages: long text. */
+  .prose {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 24px 88px;
+  }
+  .prose h1 {
+    font-size: clamp(40px, 6vw, 64px);
+    font-weight: 800;
+  }
+  .prose .lead {
+    margin-top: 14px;
+    font-size: 21px;
+    color: var(--color-muted);
+  }
+  .prose h2 {
+    margin: 48px 0 12px;
+    font-size: 28px;
+    font-weight: 800;
+  }
+  .prose p + p {
+    margin-top: 14px;
+  }
+  .prose dl {
+    display: grid;
+    gap: 14px;
+  }
+  .prose dl > div {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    padding: 20px 24px;
+  }
+  .prose dt {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .prose dd {
+    color: var(--color-muted);
+  }
+  .prose .path {
+    margin-top: 14px;
+    font: 14px/1.5 var(--font-mono);
+    background: var(--color-icing);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    overflow-x: auto;
+  }
+  .prose .fineprint {
+    font-size: 14px;
+    color: var(--color-muted);
+  }
+}
+
+/* Until motion.ts has set its start, what it draws in stays hidden, so the end state does not flash first. The
+   head script sets the class and takes it off again after 3 s if the script never runs. */
+.js-intro [data-intro] {
+  visibility: hidden;
+}

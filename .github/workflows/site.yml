@@ -1,23 +1,23 @@
 name: Site
 
-# The site in site/ — the landing page, and the support and privacy pages
-# whose URLs are on the App Store record. A dead privacy policy URL is a
+# The site in site/, an Astro project built to site/dist — the landing page,
+# and the support and privacy pages whose URLs are on the App Store record. A dead privacy policy URL is a
 # straightforward App Store rejection, which is why the links are checked
 # on every pull request that touches the site rather than only on deploy.
 #
-# It is served at pastry.rvdh.de, which takes two things, and site/CNAME
+# It is served at pastry.saltybytes.de, which takes two things, and the CNAME
 # is only one of them:
 #
 #   1. The repository's Pages custom domain, set in Settings > Pages or
-#      with `gh api -X PUT repos/OWNER/REPO/pages -f cname=pastry.rvdh.de`.
+#      with `gh api -X PUT repos/OWNER/REPO/pages -f cname=pastry.saltybytes.de`.
 #      A deploy from Actions does NOT read the artifact's CNAME file, so
 #      without this step the deploy succeeds and the domain still 404s —
 #      which is exactly what happened the first time.
-#   2. site/CNAME, which keeps it. Pages serves whatever the last deploy
+#   2. site/public/CNAME, which keeps it. Pages serves whatever the last deploy
 #      uploaded, so a domain set only in the settings is liable to be
 #      dropped and the site falls back to github.io.
 #
-# Plus a DNS CNAME from pastry.rvdh.de to ralph.github.io.
+# Plus a DNS CNAME from pastry.saltybytes.de to ralph.github.io.
 
 on:
   push:
@@ -44,6 +44,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Build
+        working-directory: site
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
       # Every asset on this site has been renamed at least once — the
       # screenshots became WebP, the header icon dropped from 512 to 256 —
       # and a stale reference is invisible until someone loads the page.
@@ -54,24 +66,28 @@ jobs:
           import re, sys
           from pathlib import Path
 
-          root = Path("site")
+          root = Path("site/dist")
           # Taken from CNAME rather than written here, so the domain lives
           # in exactly one place and og:url cannot drift away from it.
           origin = "https://" + (root / "CNAME").read_text().strip() + "/"
           links = re.compile(r'(?:href|src)="([^"]+)"')
+          # The fonts are referenced from the bundled stylesheet, not a page.
+          css_urls = re.compile(r"url\(['\"]?([^'\")]+)")
           # Only the two that carry URLs. og:title and og:description are
           # prose and would resolve to nothing.
           social = re.compile(r'property="(og:(?:image|url))" content="([^"]+)"')
 
           def resolve(page, ref):
               """Where a reference points, or None if it leaves the site."""
-              # A query or fragment names no file: `?v=2` on the favicon is
+              # A query or fragment names no file: `?v=2` on a favicon is
               # there to bust browser caches, not to point anywhere else.
               ref = re.split(r"[?#]", ref, maxsplit=1)[0] or ref
               if ref.startswith(origin):
                   target = root / ref[len(origin):]
               elif ref.startswith(("http://", "https://", "#", "mailto:", "data:")):
                   return None
+              elif ref.startswith("/"):
+                  target = root / ref[1:]
               else:
                   target = page.parent / ref
               # A directory URL is served by its index.html.
@@ -79,7 +95,14 @@ jobs:
                   target = target / "index.html"
               return target.resolve()
 
-          problems, referenced = [], set()
+          problems = []
+          # Astro's `site` makes every canonical and og:url; the CNAME is
+          # what Pages serves. Two places, so check they agree.
+          config = Path("site/astro.config.mjs").read_text()
+          if f"site: '{origin.rstrip('/')}'" not in config:
+              problems.append(f"site/astro.config.mjs: site is not {origin.rstrip('/')}, which public/CNAME names")
+
+          referenced = set()
           for page in sorted(root.rglob("*.html")):
               text = page.read_text(encoding="utf-8")
               for ref in links.findall(text) + [u for _, u in social.findall(text)]:
@@ -89,19 +112,31 @@ jobs:
                   referenced.add(target)
                   if not target.exists():
                       problems.append(f"{page}: {ref} -> missing")
+          for sheet in sorted(root.rglob("*.css")):
+              for ref in css_urls.findall(sheet.read_text(encoding="utf-8")):
+                  target = resolve(sheet, ref)
+                  if target is None:
+                      continue
+                  referenced.add(target)
+                  if not target.exists():
+                      problems.append(f"{sheet}: {ref} -> missing")
 
           # The social preview has to be absolute and on this domain, or no
           # scraper resolves it and shared links render without an image.
           found = dict(social.findall((root / "index.html").read_text(encoding="utf-8")))
           for prop in ("og:image", "og:url"):
               if prop not in found:
-                  problems.append(f"site/index.html: {prop} is missing")
+                  problems.append(f"{root}/index.html: {prop} is missing")
               elif not found[prop].startswith(origin):
-                  problems.append(f"site/index.html: {prop} does not start with {origin}")
+                  problems.append(f"{root}/index.html: {prop} does not start with {origin}")
 
           # Anything shipped but unreachable is weight on a page people wait
           # for. Two icons were already sitting here that nothing used.
-          for asset in sorted((root / "assets").iterdir()):
+          # The font licences are shipped because the licence asks for it, and
+          # nothing links to them.
+          for asset in sorted(p for p in (root / "assets").rglob("*") if p.is_file()):
+              if asset.name.startswith("OFL-"):
+                  continue
               if asset.resolve() not in referenced:
                   problems.append(f"{asset}: shipped but referenced by nothing")
 
@@ -112,6 +147,14 @@ jobs:
           print(f"{'FAILED' if problems else 'OK'}: {len(problems)} problem(s)")
           sys.exit(1 if problems else 0)
           PY
+
+      # Uploaded here, from the build that was just checked, so what goes
+      # live is exactly what passed. The deploy job only publishes it.
+      - name: Upload the site
+        if: github.ref_name == github.event.repository.default_branch
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
 
   deploy:
     needs: check
@@ -136,8 +179,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-
       # Pages is not enabled on this repository yet, and cannot be while
       # it is private on a free plan. Rather than turn main red on every
       # push until it is, say so and stop — the same way release.yml
@@ -154,27 +195,19 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::warning::GitHub Pages is not enabled for ${GITHUB_REPOSITORY}, so the site was checked but not published."
             echo "::warning::Settings > Pages > Source: GitHub Actions. The repository has to be public first,"
-            echo "::warning::and pastry.rvdh.de needs a CNAME record pointing at ralph.github.io."
+            echo "::warning::and pastry.saltybytes.de needs a CNAME record pointing at ralph.github.io."
           fi
 
       - name: Configure Pages
         if: steps.pages.outputs.enabled == 'true'
         uses: actions/configure-pages@v6
 
-      - name: Upload the site
-        if: steps.pages.outputs.enabled == 'true'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-      # Deploying can lose a race with its own upload: the artifact
-      # finalizes, this step asks for it a few hundred milliseconds later
-      # and is told "Found 0 artifact(s)". It happened twice in a row on
-      # actions/upload-pages-artifact@v3 and actions/deploy-pages@v4, which
-      # is why those are now v5 — v3 wrapped actions/upload-artifact@v4 and
-      # v5 wraps v7, a different upload path. Neither version of
-      # deploy-pages retries the lookup, so if this comes back the fix is a
-      # barrier between the two steps, not another version bump.
+      # The upload happens in the check job, a job boundary before this.
+      # Deploying in the same job as the upload once lost a race with it —
+      # the artifact finalized, deploy-pages asked a few hundred
+      # milliseconds later and was told "Found 0 artifact(s)" — and
+      # deploy-pages does not retry the lookup. The job boundary is the
+      # barrier that rules it out.
       - name: Deploy
         id: deployment
         if: steps.pages.outputs.enabled == 'true'

@@ -1,0 +1,169 @@
+---
+// The landing page. Every section is drawn in its end state; src/scripts/motion.ts animates it unless the visitor
+// asked for reduced motion, and src/scripts/bezel.ts makes the bezel demo respond to its V key.
+import Base from '../layouts/Base.astro';
+import { clips, shown } from '../data/clips';
+
+const wrap = 'mx-auto max-w-[1200px] px-[max(4vw,18px)]';
+const band = 'py-[clamp(64px,8vw,104px)]';
+const h2 = 'text-[clamp(36px,4.4vw,52px)] font-extrabold';
+const card = 'clip-card absolute rounded-2xl border border-line bg-surface px-[18px] py-4 text-muted shadow-soft';
+const cardLabel = 'mb-2 block font-sans text-[11px] font-semibold uppercase leading-none tracking-[.08em] text-accent';
+const feature = 'feature rounded-[20px] border border-line bg-surface p-[26px]';
+const icon = { 'aria-hidden': 'true', width: 28, height: 28, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'text-accent' } as const;
+const clip = clips[shown];
+---
+<Base
+  home
+  title="Pastry — clipboard history for macOS"
+  description="Pastry remembers what you copy and gives it back with a keystroke. A menu-bar clipboard manager for macOS. Free, open source, and it sends nothing anywhere."
+>
+  <script is:inline slot="head">
+    // Hide what the hero draws in ([data-intro]) until motion.ts has set its start, so the end state does not
+    // flash first. If the script never runs, the class goes after 3 s and the picture shows as it is.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var root = document.documentElement;
+      root.classList.add('js-intro');
+      setTimeout(function () { root.classList.remove('js-intro'); }, 3000);
+    }
+  </script>
+
+  <header id="top" class:list={[wrap, 'hero grid grid-cols-1 items-center gap-12 pt-[clamp(24px,4vw,56px)] pb-[clamp(56px,8vw,96px)] md:grid-cols-2']}>
+    <div>
+      <p class="mb-5 inline-flex rounded-full bg-icing px-3.5 py-1.5 text-sm font-semibold text-accent">Clipboard history for macOS · free &amp; open source</p>
+      <h1 class="text-[clamp(46px,6.4vw,80px)] font-extrabold leading-[0.98] tracking-[-0.035em]">
+        It remembers what you copy.<span class="block text-accent">And gives it back.</span>
+      </h1>
+      <p class="mt-6 mb-8 max-w-[33em] text-[clamp(18px,1.6vw,21px)] text-muted">
+        A menu-bar clipboard manager with a keystroke at its heart. Hold <span class="k">⇧⌘V</span>, tap, let go —
+        and the clipping you stopped on is where you were typing.
+      </p>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-4">
+        <a class="rounded-full bg-accent px-8 py-4 text-lg font-semibold text-on-accent no-underline shadow-soft hover:text-on-accent hover:brightness-110" href="https://github.com/ralph/Pastry/releases/latest">Download for macOS</a>
+        <span class="text-sm text-muted">macOS 26 or later · Apple silicon and Intel</span>
+      </div>
+      <button id="still" class="mt-6 cursor-pointer text-sm text-muted underline underline-offset-4 hover:text-ink" type="button" hidden>Stop the animations</button>
+    </div>
+
+    <div class="relative h-[clamp(360px,40vw,480px)]" aria-hidden="true">
+      <div class:list={[card, 'left-[2%] top-[12%] w-[min(230px,48%)] -rotate-9 font-mono text-sm']} data-intro><span class={cardLabel}>Xcode</span>let total = items.reduce(0, +)</div>
+      <div class:list={[card, 'right-0 top-[4%] w-[min(210px,44%)] rotate-7 text-[15px] leading-snug']} data-intro><span class={cardLabel}>Notes</span>Butter, 250 g. Flour, 500 g. Patience.</div>
+      <div class:list={[card, 'right-[5%] bottom-[7%] w-[min(230px,48%)] -rotate-4 font-mono text-sm']} data-intro><span class={cardLabel}>Safari</span>pastry.saltybytes.de</div>
+      <svg class="absolute inset-0 size-full text-crust" viewBox="0 0 520 480" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 10">
+        <path class="trail" d="M120 180 C 170 260, 200 250, 230 250" data-intro></path>
+        <path class="trail" d="M400 140 C 360 200, 330 210, 300 220" data-intro></path>
+        <path class="trail" d="M380 380 C 350 340, 330 320, 300 300" data-intro></path>
+      </svg>
+      <img id="hero-icon" class="absolute left-1/2 top-1/2 size-[clamp(200px,22vw,280px)] -translate-x-1/2 -translate-y-[46%] drop-shadow-[0_30px_40px_rgb(120_40_50/0.25)]" src="/assets/pastry-512.png" alt="" width="280" height="280" />
+    </div>
+  </header>
+
+  <section id="how" class="border-y border-line bg-surface" aria-labelledby="h-how">
+    <div class:list={[wrap, band, 'grid grid-cols-1 items-center gap-14 md:grid-cols-[9fr_11fr]']}>
+      <div>
+        <p class="eyebrow mb-3">How it works</p>
+        <h2 id="h-how" class={h2}>Hold, tap, let go.</h2>
+        <p class="mt-4 mb-7 text-[19px] text-muted">
+          Tap <span class="k">V</span> to walk back through your history in a panel on screen. Let go of the modifiers
+          and the clipping you stopped on is pasted where you were typing. Your hands never leave the keyboard.
+        </p>
+        <div class="keys flex flex-wrap items-center gap-2.5">
+          <span id="key-shift" class="keycap down" aria-hidden="true">⇧</span>
+          <span id="key-cmd" class="keycap down" aria-hidden="true">⌘</span>
+          <span id="key-v-static" class="keycap" aria-hidden="true">V</span>
+          <button id="key-v" class="keycap" type="button" aria-controls="bezel" hidden>V<span class="sr-only">: show an older clipping</span></button>
+          <span id="try" class="ml-2 text-sm text-muted" hidden>← try it: tap V</span>
+        </div>
+      </div>
+      <div class="flex justify-center rounded-[28px] bg-icing px-4 py-12">
+        <div id="bezel" class="w-[440px] max-w-full rounded-[22px] bg-bezel px-6 pt-[22px] pb-[18px] text-[#f6eef0] shadow-[0_30px_60px_rgb(30_10_20/0.35)]" aria-live="polite" data-clips={JSON.stringify(clips)} data-shown={shown}>
+          <div class="mb-3 flex justify-between text-xs font-semibold uppercase tracking-[.08em] text-band-accent">
+            <span id="bezel-app">{clip.app}</span><span id="bezel-pos">{shown + 1} of {clips.length}</span>
+          </div>
+          <div class="min-h-14 overflow-hidden font-mono text-lg leading-normal"><div id="bezel-text">{clip.text}</div></div>
+          <div class="mt-4 flex gap-1.5" aria-hidden="true">
+            {clips.map((_, i) => <span class:list={['bezel-dot h-1 flex-1 rounded-sm', i === shown ? 'bg-band-accent' : 'bg-white/20']}></span>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class:list={[wrap, band, 'grid grid-cols-1 items-center gap-14 md:grid-cols-[14fr_9fr]']} aria-labelledby="h-look">
+    <img class="w-full rounded-[18px] shadow-soft" src="/assets/shot-menu.webp" alt="The Pastry menu open under the scissors in the macOS menu bar, listing ten recent clippings above a search field." width="1420" height="1180" loading="lazy" />
+    <div>
+      <h2 id="h-look" class="text-[clamp(32px,3.6vw,44px)] font-extrabold">Or just look.</h2>
+      <p class="mt-4 text-[19px] text-muted">Click the scissors in the menu bar for your recent clippings, with a search field to filter them. Choosing one pastes it.</p>
+    </div>
+  </section>
+
+  <section class:list={[wrap, 'pb-[clamp(64px,8vw,104px)]']} aria-labelledby="h-else">
+    <h2 id="h-else" class="mb-8 text-[clamp(32px,3.6vw,44px)] font-extrabold">What else is in the box</h2>
+    <div class="features grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div class={feature}>
+        <svg {...icon}><path d="M12 5v14M5 12l7-7 7 7"></path></svg>
+        <h3 class="mt-3.5 mb-1.5 font-sans text-[19px] font-semibold tracking-normal">Move around</h3>
+        <p class="text-base text-muted">Arrow keys, <span class="k">j</span> and <span class="k">k</span>. <span class="k">Home</span> and <span class="k">End</span> for the ends.</p>
+      </div>
+      <div class={feature}>
+        <svg {...icon}><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg>
+        <h3 class="mt-3.5 mb-1.5 font-sans text-[19px] font-semibold tracking-normal">Prune as you go</h3>
+        <p class="text-base text-muted"><span class="k">Delete</span> removes the clipping on screen without closing the panel.</p>
+      </div>
+      <div class={feature}>
+        <svg {...icon}><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M7 10h1M11 10h1M15 10h2M7 14h10"></path></svg>
+        <h3 class="mt-3.5 mb-1.5 font-sans text-[19px] font-semibold tracking-normal">Your hotkey</h3>
+        <p class="text-base text-muted">Change <span class="k">⇧⌘V</span> to whatever you like. It takes effect immediately, no relaunch.</p>
+      </div>
+      <div class={feature}>
+        <svg {...icon}><path d="M4 7h16M4 12h10M4 17h6"></path></svg>
+        <h3 class="mt-3.5 mb-1.5 font-sans text-[19px] font-semibold tracking-normal">Your limits</h3>
+        <p class="text-base text-muted">How many clippings to keep and to show, and whether choosing one pastes it. Launches at login if you want.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="quiet" class="bg-band text-on-band" aria-labelledby="h-quiet">
+    <div class:list={[wrap, band, 'grid grid-cols-1 items-center gap-14 md:grid-cols-[13fr_10fr]']}>
+      <div>
+        <p class="eyebrow mb-3 text-band-accent">Quiet by design</p>
+        <h2 id="h-quiet" class="text-[clamp(42px,5.4vw,64px)] font-extrabold tracking-[-0.035em]">No network access.<span class="block text-band-accent">At all.</span></h2>
+        <p class="mt-6 text-lg text-on-band-muted">
+          No account, no sync, no telemetry, no crash reporting. Your clipboard never leaves your Mac, and its contents
+          never reach the system log. Clippings an app marks as concealed — password fields, mostly — are never stored,
+          and deleting something removes it from disk straight away.
+        </p>
+        <p class="mt-4 text-lg"><a class="text-band-accent hover:text-on-band" href="/privacy/">Read the privacy policy</a></p>
+      </div>
+      <svg class="unplugged mx-auto w-full max-w-[420px]" role="img" aria-label="A network plug, pulled out of its socket" viewBox="0 0 420 260" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path id="cable" d="M10 130 C 80 130, 90 130, 150 130" stroke="#6d5c61" stroke-width="10"></path>
+        <g id="plug">
+          <rect x="150" y="100" width="70" height="60" rx="10" fill="#3a2d32" stroke="#ff9fb0" stroke-width="3"></rect>
+          <path d="M220 115h22M220 145h22" stroke="#ff9fb0" stroke-width="6"></path>
+        </g>
+        <path class="spark" d="M268 102l10 -10" stroke="#f0b964" stroke-width="4"></path>
+        <path class="spark" d="M272 130h14" stroke="#f0b964" stroke-width="4"></path>
+        <path class="spark" d="M268 158l10 10" stroke="#f0b964" stroke-width="4"></path>
+        <rect x="300" y="80" width="100" height="100" rx="18" fill="#2a1e23" stroke="#6d5c61" stroke-width="3"></rect>
+        <path d="M330 115h12M330 145h12" stroke="#6d5c61" stroke-width="6"></path>
+      </svg>
+    </div>
+  </section>
+
+  <section id="oss" class:list={[wrap, band, 'flex flex-wrap items-end gap-8']} aria-labelledby="h-oss">
+    <div class="min-w-0 flex-[1_1_560px]">
+      <h2 id="h-oss" class="mb-4 text-[clamp(32px,3.6vw,44px)] font-extrabold">Open source, crumbs and all</h2>
+      <p class="max-w-[640px] text-lg text-muted">
+        MIT licensed, with the <a href="https://github.com/ralph/Pastry/tree/main/docs">design record</a> — what was
+        decided, and more usefully what turned out to be wrong. A Swift rewrite of <a href="https://github.com/TermiT/Flycut">Flycut</a>, which was based on Jumpcut: no Objective-C from either
+        remains, but the idea and the shape of it are theirs.
+      </p>
+    </div>
+    <a class="rounded-full border-2 border-ink px-7 py-3.5 font-semibold text-ink no-underline hover:bg-ink hover:text-bg" href="https://github.com/ralph/Pastry">View on GitHub</a>
+  </section>
+
+  <script>
+    import '../scripts/bezel';
+    import '../scripts/motion';
+  </script>
+</Base>

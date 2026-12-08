@@ -195,19 +195,26 @@ state of the listing.
 
 ## The website
 
-`.github/workflows/site.yml` checks the links in `site/` on every pull
-request that touches it, and publishes it to GitHub Pages on a push to `main`.
-It is live at [pastry.rvdh.de](https://pastry.rvdh.de/), which is where the
-App Store record's marketing, support and privacy URLs point.
+`site/` is an Astro project. `.github/workflows/site.yml` builds it, checks
+every link and asset in the build on every pull request that touches it, and
+publishes the build to GitHub Pages on a push to `main`. It is live at
+[pastry.saltybytes.de](https://pastry.saltybytes.de/), which is where the App
+Store record's marketing, support and privacy URLs should point — see
+`docs/appstore/metadata.md` for where they still do not.
+
+To work on it: `npm ci` and `npm run dev` in `site/`. The landing page's motion
+lives in `site/src/scripts/motion.ts`, and every element it animates is drawn
+in its end state in the HTML, so the page is whole without JavaScript and with
+reduced motion.
 
 Three things make that domain work, and missing any one of them leaves a
 green deploy serving nothing:
 
 | | |
 | --- | --- |
-| DNS | a `CNAME` for `pastry.rvdh.de` to `ralph.github.io` |
+| DNS | a `CNAME` for `pastry.saltybytes.de` to `ralph.github.io` |
 | Pages setting | the custom domain, in **Settings → Pages** |
-| `site/CNAME` | the same name, in the deployed artifact |
+| `site/public/CNAME` | the same name, in the deployed artifact — and `site` in `astro.config.mjs`, which the check holds to it |
 
 The second is the one that catches people. **A deploy from Actions does not
 read the artifact's `CNAME` file**, so enabling Pages and adding the DNS
@@ -215,7 +222,7 @@ record is not enough — the deploy reports success and the domain still 404s.
 Set it explicitly:
 
 ```bash
-gh api -X PUT repos/ralph/Pastry/pages -f cname=pastry.rvdh.de
+gh api -X PUT repos/ralph/Pastry/pages -f cname=pastry.saltybytes.de
 ```
 
 Then wait for the certificate and turn on HTTPS:

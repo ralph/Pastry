@@ -1,0 +1,61 @@
+---
+// Every page: head tags, the theme picked before first paint, the skip link, nav and footer.
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The landing page: section links in the nav, and the social preview. */
+  home?: boolean;
+}
+const { title, description, home = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const image = new URL('/assets/pastry-512.png', Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // A theme picked with the switch wins over the system's; without one, or without JavaScript, the CSS
+      // follows prefers-color-scheme. Here rather than in a module so the first paint is already right.
+      try {
+        var theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pastry" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {home && <meta property="og:image" content={image} />}
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fffaf8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171114" />
+    <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/assets/pastry-256.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/assets/pastry-256.png" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a
+      class="fixed left-4 -top-24 z-50 rounded-xl bg-surface px-4 py-2.5 font-semibold text-ink shadow-soft focus:top-4"
+      href="#main">Skip to content</a
+    >
+    <Nav home={home} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '../scripts/theme';
+    </script>
+  </body>
+</html>
