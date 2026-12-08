@@ -200,7 +200,8 @@ every link and asset in the build on every pull request that touches it, and
 publishes the build to GitHub Pages on a push to `main`. It is live at
 [pastry.saltybytes.de](https://pastry.saltybytes.de/), which is where the App
 Store record's marketing, support and privacy URLs should point — see
-`docs/appstore/metadata.md` for where they still do not.
+`docs/appstore/metadata.md` for where they still do not. The old domain,
+`pastry.rvdh.de`, is redirected to it by the DNS provider, not by Pages.
 
 To work on it: `npm ci` and `npm run dev` in `site/`. The landing page's motion
 lives in `site/src/scripts/motion.ts`, and every element it animates is drawn

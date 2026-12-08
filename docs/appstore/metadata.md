@@ -160,9 +160,12 @@ taking them, and a German system language is not needed for it.
 | Support URL | `https://pastry.saltybytes.de/support/` |
 | Privacy Policy URL | `https://pastry.saltybytes.de/privacy/` |
 
-**The record still has `pastry.rvdh.de` for all three**, which stopped
-resolving when the site moved on 8 December 2026. 0.2.1 was in review at the
-time, so its fields were locked; they go in with the next version.
+**The record still has `pastry.rvdh.de` for all three.** The site moved on
+8 December 2026, while 0.2.1 was in review and its fields were locked, so the
+new URLs go in with the next version. Until then the old domain is redirected
+to the new one at the DNS provider, outside this repository: it has to keep
+the path, because `/support/` and `/privacy/` are what the record links to,
+and it has to answer HTTPS.
 `.github/workflows/site.yml` builds `site/` and publishes it to GitHub Pages,
 served over HTTPS at `pastry.saltybytes.de` — a DNS CNAME to `ralph.github.io`,
 with the custom domain set on the repository itself, because an Actions deploy
