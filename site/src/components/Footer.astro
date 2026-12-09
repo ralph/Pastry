@@ -1,4 +1,5 @@
 ---
+import MadeBy from './MadeBy.astro';
 // The same on every page.
 const link = 'text-muted hover:text-ink';
 ---
@@ -10,5 +11,6 @@ const link = 'text-muted hover:text-ink';
     <a class={link} href="/privacy/">Privacy</a>
     <a class={link} href="https://github.com/ralph/Pastry/releases">Releases</a>
     <span class="sm:ml-auto">© 2026 Ralph von der Heyden · MIT licensed</span>
+    <MadeBy class="basis-full sm:basis-auto" />
   </div>
 </footer>
