@@ -311,59 +311,45 @@ struct StatusMenuTests {
         #expect(menu.menu.items.count == before)
     }
 
-    private func allClippingsItems(_ menu: StatusMenu) -> [NSMenuItem] {
-        menu.menu.item(withTitle: Strings.menuAllClippings.text)?.submenu?.items ?? []
-    }
-
     @Test("All Clippings offers exactly Paste and Export…")
     func allClippingsSubmenu() {
         let (_, menu) = makeMenu(clips: ["a"])
-        #expect(allClippingsItems(menu).map(\.title) == [
+        let submenu = menu.menu.item(withTitle: Strings.menuAllClippings.text)?.submenu
+        #expect(submenu?.items == [menu.pasteAllItem, menu.exportAllItem])
+        #expect(submenu?.items.map(\.title) == [
             Strings.menuAllClippingsPaste.text,
             Strings.menuAllClippingsExport.text,
         ])
     }
 
-    /// The whole history, not the rows on show: a display count of one and
-    /// a search that matches one clip still paste all three.
-    @Test("Paste hands over every clipping, oldest first, whatever the menu shows")
-    func pasteAllJoinsTheWholeHistory() {
-        let (_, menu) = makeMenu(clips: ["one", "two", "three"], displayCount: 1)
-        var pasted: [String] = []
-        menu.onPasteAll = { pasted.append($0) }
-        type("two", into: menu)
+    @Test("Paste and Export… each reach their own callback")
+    func allClippingsCallbacks() {
+        let (_, menu) = makeMenu(clips: ["a"])
+        var calls: [String] = []
+        menu.onPasteAll = { calls.append("paste") }
+        menu.onExportAll = { calls.append("export") }
 
-        choose(allClippingsItems(menu)[0])
+        choose(menu.pasteAllItem)
+        choose(menu.exportAllItem)
 
-        #expect(pasted == ["one\ntwo\nthree"])
+        #expect(calls == ["paste", "export"])
     }
 
-    @Test("Export… hands over the same text, and leaves the history alone")
-    func exportAllJoinsTheWholeHistory() {
-        let (store, menu) = makeMenu(clips: ["one", "two"])
-        var exported: [String] = []
-        menu.onExportAll = { exported.append($0) }
-
-        choose(allClippingsItems(menu)[1])
-
-        #expect(exported == ["one\ntwo"])
-        #expect(store.clips.map(\.text) == ["two", "one"])
-    }
-
+    /// A nil action, as for the placeholder row: isEnabled would be
+    /// recomputed by AppKit at display time, so asserting it proves nothing.
     @Test("Paste and Export… are off while the history is empty, and on once it is not")
     func allClippingsNeedAClipping() {
         let (store, menu) = makeMenu()
-        let items = allClippingsItems(menu)
-        #expect(items.map { menu.validateMenuItem($0) } == [false, false])
+        #expect(menu.pasteAllItem.action == nil)
+        #expect(menu.exportAllItem.action == nil)
 
         store.add(Clip.fixture("a"))
-        #expect(items.map { menu.validateMenuItem($0) } == [true, true])
-    }
+        refresh(menu)
+        #expect(menu.pasteAllItem.action != nil)
+        #expect(menu.exportAllItem.action != nil)
 
-    @Test("leaves every other row enabled")
-    func validationLeavesOtherRowsAlone() {
-        let (_, menu) = makeMenu()
-        let clearAll = menu.menu.item(withTitle: Strings.menuClearAll.text)!
-        #expect(menu.validateMenuItem(clearAll))
+        store.clear()
+        refresh(menu)
+        #expect(menu.pasteAllItem.action == nil)
     }
 }
