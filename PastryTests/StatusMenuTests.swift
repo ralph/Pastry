@@ -78,7 +78,7 @@ struct StatusMenuTests {
     /// which should not be there fails this instead of shipping. Merge All
     /// was removed from here, and "these four are present" would have gone on
     /// passing with it still in the menu.
-    @Test("offers exactly Clear All, Settings, About and Quit, in that order")
+    @Test("offers exactly Clear All, All Clippings, Settings, About and Quit, in that order")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
 
@@ -89,6 +89,7 @@ struct StatusMenuTests {
 
         #expect(titles == [
             Strings.menuClearAll.text,
+            Strings.menuAllClippings.text,
             Strings.menuSettings.text,
             Strings.menuAbout.text,
             Strings.menuQuit.text,
@@ -308,5 +309,61 @@ struct StatusMenuTests {
         refresh(menu)
         refresh(menu)
         #expect(menu.menu.items.count == before)
+    }
+
+    private func allClippingsItems(_ menu: StatusMenu) -> [NSMenuItem] {
+        menu.menu.item(withTitle: Strings.menuAllClippings.text)?.submenu?.items ?? []
+    }
+
+    @Test("All Clippings offers exactly Paste and Export…")
+    func allClippingsSubmenu() {
+        let (_, menu) = makeMenu(clips: ["a"])
+        #expect(allClippingsItems(menu).map(\.title) == [
+            Strings.menuAllClippingsPaste.text,
+            Strings.menuAllClippingsExport.text,
+        ])
+    }
+
+    /// The whole history, not the rows on show: a display count of one and
+    /// a search that matches one clip still paste all three.
+    @Test("Paste hands over every clipping, oldest first, whatever the menu shows")
+    func pasteAllJoinsTheWholeHistory() {
+        let (_, menu) = makeMenu(clips: ["one", "two", "three"], displayCount: 1)
+        var pasted: [String] = []
+        menu.onPasteAll = { pasted.append($0) }
+        type("two", into: menu)
+
+        choose(allClippingsItems(menu)[0])
+
+        #expect(pasted == ["one\ntwo\nthree"])
+    }
+
+    @Test("Export… hands over the same text, and leaves the history alone")
+    func exportAllJoinsTheWholeHistory() {
+        let (store, menu) = makeMenu(clips: ["one", "two"])
+        var exported: [String] = []
+        menu.onExportAll = { exported.append($0) }
+
+        choose(allClippingsItems(menu)[1])
+
+        #expect(exported == ["one\ntwo"])
+        #expect(store.clips.map(\.text) == ["two", "one"])
+    }
+
+    @Test("Paste and Export… are off while the history is empty, and on once it is not")
+    func allClippingsNeedAClipping() {
+        let (store, menu) = makeMenu()
+        let items = allClippingsItems(menu)
+        #expect(items.map { menu.validateMenuItem($0) } == [false, false])
+
+        store.add(Clip.fixture("a"))
+        #expect(items.map { menu.validateMenuItem($0) } == [true, true])
+    }
+
+    @Test("leaves every other row enabled")
+    func validationLeavesOtherRowsAlone() {
+        let (_, menu) = makeMenu()
+        let clearAll = menu.menu.item(withTitle: Strings.menuClearAll.text)!
+        #expect(menu.validateMenuItem(clearAll))
     }
 }

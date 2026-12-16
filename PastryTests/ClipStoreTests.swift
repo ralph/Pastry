@@ -315,4 +315,16 @@ struct ClipStoreTests {
         store.clear()
         #expect(store.count == 0)
     }
+
+    @Test("joins every clip, oldest first, one per line")
+    func joinedTextIsOldestFirst() {
+        let store = ClipStore()
+        for text in ["first", "two\nlines", "last"] { store.add(Clip.fixture(text)) }
+        #expect(store.joinedText == "first\ntwo\nlines\nlast")
+    }
+
+    @Test("joins nothing into an empty text")
+    func joinedTextOfNothing() {
+        #expect(ClipStore().joinedText == "")
+    }
 }

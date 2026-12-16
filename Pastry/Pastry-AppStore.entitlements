@@ -8,9 +8,13 @@
 	     appear to lose theirs. -->
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
-	<!-- Nothing else. Pastry has no network access, opens no files the user
-	     chose, and needs no temporary exceptions. Pasting is gated by
-	     Accessibility, which is a permission the user grants, not an
-	     entitlement. -->
+	<!-- All Clippings → Export… writes the history to a file the user picks
+	     in a save panel. This lets the app write to that one file, and to
+	     nothing else outside its container. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- Nothing else. Pastry has no network access and needs no temporary
+	     exceptions. Pasting is gated by Accessibility, which is a permission
+	     the user grants, not an entitlement. -->
 </dict>
 </plist>

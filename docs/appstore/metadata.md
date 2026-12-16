@@ -95,7 +95,7 @@ out here. The description field accepts them, which is why it still uses them.
 
 ## Description (4000)
 
-1,792 characters. Held as prose with blank lines between paragraphs — the App
+2,007 characters. Held as prose with blank lines between paragraphs — the App
 Store renders the text verbatim, so it must not carry the hard wrapping this
 document uses.
 
@@ -120,6 +120,7 @@ BUILT FOR PEOPLE WHO COPY ALL DAY
 - Walk the history with the arrow keys, with j and k, or jump to either end with Home and End.
 - Or turn off pasting altogether: choosing a clipping then only puts it on the clipboard, and you paste it yourself.
 - Search your history as you type.
+- Paste your whole history at once, oldest first, one clipping per line — or export it to a text file.
 - Delete a clipping you did not want kept, without leaving the panel.
 - Choose your own hotkey. It takes effect immediately.
 - Decide how many clippings to keep and how many to show.

@@ -18,8 +18,10 @@ watching until they wake, and takes whatever is on the pasteboard then.
 
 Click the scissors in the menu bar for the recent clippings, with a search
 field to filter them. Choosing one pastes it where you were typing. The menu
-also holds **Clear All**, **Settings…**, **About Pastry**, and **Quit
-Pastry**, which is the only way to quit an app with no Dock icon.
+also holds **Clear All**; **All Clippings**, which pastes the whole history at
+once, oldest first and one per line, or exports it to a text file;
+**Settings…**, **About Pastry**, and **Quit Pastry**, which is the only way to
+quit an app with no Dock icon.
 
 Or hold **⇧⌘V** and tap **V** to walk back through the history in a bezel on
 screen; let go of the modifiers and the clipping you stopped on is pasted. The

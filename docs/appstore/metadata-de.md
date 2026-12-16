@@ -116,6 +116,7 @@ FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 - Blättere mit den Pfeiltasten, mit j und k, oder springe mit Pos1 und Ende an den Anfang oder das Ende.
 - Oder schalte das Einfügen ganz ab: Ein gewählter Eintrag landet dann nur in der Zwischenablage, und du fügst ihn selbst ein.
 - Durchsuche deinen Verlauf, während du tippst.
+- Füge deinen ganzen Verlauf auf einmal ein, den ältesten Eintrag zuerst, einen pro Zeile — oder exportiere ihn in eine Textdatei.
 - Lösche einen Eintrag, den du nicht behalten wolltest, ohne die Übersicht zu verlassen.
 - Wähle dein eigenes Tastaturkürzel. Es gilt sofort.
 - Entscheide, wie viele Einträge Pastry behält und wie viele es im Menü zeigt.

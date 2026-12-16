@@ -117,6 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
+        statusMenu.onPasteAll = { [weak self] text in
+            guard let self else { return }
+            pasteAll(text, into: appBeforeTheMenu)
+        }
+        statusMenu.onExportAll = { text in ClippingsExport.save(text) }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -321,6 +326,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
+            )
+        }
+    }
+
+    /// Pastes the whole history, joined, into the application the user came
+    /// from.
+    ///
+    /// Straight to the paster rather than through `ClipChoice`: the joined
+    /// text is no clipping of the history, so there is nothing to promote.
+    /// Nor does it become one. The paste's own write is never captured,
+    /// and a history that grew a copy of itself on every use would double
+    /// in size each time.
+    private func pasteAll(_ text: String, into target: pid_t?) {
+        Task { [weak self] in
+            guard let paster = self?.paster else { return }
+            let outcome = await paster.paste(text, into: target)
+            Log.clipboard.info(
+                "pasted all clippings, \(text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )
         }
     }

@@ -5,7 +5,7 @@ import AppKit
 /// Clip rows are refreshed as the menu is about to open, and again as the user
 /// types, so they are always current without observing the store.
 @MainActor
-final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
+final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     let menu = NSMenu()
 
     /// What the user has typed into the search field.
@@ -14,6 +14,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
     var onOpenPreferences: (() -> Void)?
+    /// All Clippings → Paste, with every clipping joined into one text.
+    var onPasteAll: ((String) -> Void)?
+    /// All Clippings → Export…, with the same text.
+    var onExportAll: ((String) -> Void)?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -180,6 +184,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         menu.addItem(searchFieldItem)
         menu.addItem(.separator())
         addItem(Strings.menuClearAll.text, action: #selector(clearAll), target: self)
+        menu.addItem(allClippingsItem())
         menu.addItem(.separator())
         addItem(Strings.menuSettings.text, action: #selector(preferences), keyEquivalent: ",", target: self)
         addItem(Strings.menuAbout.text, action: #selector(about), target: self)
@@ -236,6 +241,20 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         stretchSearchField()
     }
 
+    /// The row whose submenu pastes or exports the whole history at once.
+    private func allClippingsItem() -> NSMenuItem {
+        let submenu = NSMenu()
+        for (title, action) in [
+            (Strings.menuAllClippingsPaste.text, #selector(pasteAll)),
+            (Strings.menuAllClippingsExport.text, #selector(exportAll)),
+        ] {
+            submenu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        }
+        let item = NSMenuItem(title: Strings.menuAllClippings.text, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        return item
+    }
+
     @objc private func preferences() {
         onOpenPreferences?()
     }
@@ -269,6 +288,29 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     @objc private func clearAll() {
         store.clear()
+    }
+
+    @objc private func pasteAll() {
+        onPasteAll?(store.joinedText)
+    }
+
+    @objc private func exportAll() {
+        onExportAll?(store.joinedText)
+    }
+
+    // MARK: - NSMenuItemValidation
+
+    /// Greys out Paste and Export… while the history is empty, when there is
+    /// nothing to paste and a file would be saved with nothing in it.
+    /// Asked by AppKit each time the submenu is shown, so a clipping copied
+    /// while the menu was open enables them without a rebuild.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(pasteAll), #selector(exportAll):
+            store.count > 0
+        default:
+            true
+        }
     }
 
     @objc private func about() {

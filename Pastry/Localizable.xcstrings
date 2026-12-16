@@ -55,6 +55,24 @@
         }
       }
     },
+    "export.filename.label": {
+      "comment": "Suggested name, without the .txt extension, for the text file All Clippings → Export… saves.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastry-Clippings"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastry Clippings"
+          }
+        }
+      }
+    },
     "key.end.label": {
       "comment": "Name of the End key, shown in a hotkey combination.",
       "extractionState": "manual",
@@ -249,6 +267,60 @@
           "stringUnit": {
             "state": "translated",
             "value": "About Pastry"
+          }
+        }
+      }
+    },
+    "menu.allclippings.export.label": {
+      "comment": "Item in the All Clippings submenu: saves every clipping, oldest first, one per line, to a text file the user picks.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportieren…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export…"
+          }
+        }
+      }
+    },
+    "menu.allclippings.label": {
+      "comment": "Menu bar item, below Clear All, whose submenu acts on the whole history at once.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Clippings"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Clippings"
+          }
+        }
+      }
+    },
+    "menu.allclippings.paste.label": {
+      "comment": "Item in the All Clippings submenu: pastes every clipping, oldest first, one per line.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einfügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste"
           }
         }
       }

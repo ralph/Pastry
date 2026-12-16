@@ -56,6 +56,18 @@ final class ClipStore {
         clips.indices.contains(index) ? clips[index] : nil
     }
 
+    /// Every clip's text, oldest first, one per line: what All Clippings
+    /// pastes and exports.
+    ///
+    /// Oldest first because that is the order they were copied in, so the
+    /// result reads the way the user gathered it, as Merge All's did before
+    /// 0.2.0 removed it. The whole history rather than the rows the menu
+    /// shows: the submenu says all, and the display count only limits how
+    /// many fit in a menu.
+    var joinedText: String {
+        clips.reversed().map(\.text).joined(separator: "\n")
+    }
+
     /// The newest clips whose text contains `query`, case-insensitively.
     ///
     /// Matches the stored text rather than the row's display text, so a phrase
