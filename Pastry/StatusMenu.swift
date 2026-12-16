@@ -14,6 +14,8 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
     var onOpenPreferences: (() -> Void)?
+    var onPasteAll: (() -> Void)?
+    var onExportAll: (() -> Void)?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -24,6 +26,12 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     /// Internal so tests can drive the real text-change path.
     let searchField = NSSearchField()
+
+    /// The All Clippings submenu's rows. Held because their action is set
+    /// on every rebuild — see `refreshClipRows()` — and internal so tests
+    /// can reach them without walking the submenu.
+    let pasteAllItem = NSMenuItem(title: Strings.menuAllClippingsPaste.text, action: nil, keyEquivalent: "")
+    let exportAllItem = NSMenuItem(title: Strings.menuAllClippingsExport.text, action: nil, keyEquivalent: "")
 
     /// Lines the field up with the text of the rows above it.
     private static let searchFieldInset: CGFloat = 12
@@ -180,6 +188,12 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         menu.addItem(searchFieldItem)
         menu.addItem(.separator())
         addItem(Strings.menuClearAll.text, action: #selector(clearAll), target: self)
+        let allClippings = menu.addItem(withTitle: Strings.menuAllClippings.text, action: nil, keyEquivalent: "")
+        allClippings.submenu = NSMenu()
+        for item in [pasteAllItem, exportAllItem] {
+            item.target = self
+            allClippings.submenu?.addItem(item)
+        }
         menu.addItem(.separator())
         addItem(Strings.menuSettings.text, action: #selector(preferences), keyEquivalent: ",", target: self)
         addItem(Strings.menuAbout.text, action: #selector(about), target: self)
@@ -196,6 +210,12 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         // the whole menu, including Quit, from an app with no other UI.
         let existingRows = menu.index(of: searchFieldItem)
         guard existingRows >= 0 else { return }
+
+        // Greyed out the way the placeholder row below is, by a nil action,
+        // while there is nothing to paste and a file would be saved empty.
+        let hasClips = store.count > 0
+        pasteAllItem.action = hasClips ? #selector(pasteAll) : nil
+        exportAllItem.action = hasClips ? #selector(exportAll) : nil
         for _ in 0..<existingRows {
             menu.removeItem(at: 0)
         }
@@ -269,6 +289,19 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     @objc private func clearAll() {
         store.clear()
+    }
+
+    // The nil action set on each rebuild is what normally stops these. The
+    // guard is for a history emptied since: pasting nothing would put an
+    // empty string on the pasteboard and lose what the user had copied.
+    @objc private func pasteAll() {
+        guard store.count > 0 else { return }
+        onPasteAll?()
+    }
+
+    @objc private func exportAll() {
+        guard store.count > 0 else { return }
+        onExportAll?()
     }
 
     @objc private func about() {

@@ -3,6 +3,20 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## 1.0.0 — 2026-12-16
+
+The whole history at once, and a version number that says the app is done.
+
+- **All Clippings**, a new row under Clear All, acts on every clipping
+  together. **Paste** puts them into the app you were typing in as one text,
+  oldest first and one per line. **Export…** saves the same text to a file
+  you pick. Both are greyed out while the history is empty. It replaces Merge
+  All, which 0.2.0 removed: that one turned the joined text into a new
+  clipping at the top of the history; this pastes or saves it and leaves the
+  history as it was.
+- The App Store build may now write to a file you choose in a save panel, and
+  only that: Export… needs it, and the sandbox allowed no file access before.
+
 ## 0.2.1 — 2026-12-02
 
 Pasting is now yours to turn off.

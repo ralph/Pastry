@@ -78,7 +78,7 @@ struct StatusMenuTests {
     /// which should not be there fails this instead of shipping. Merge All
     /// was removed from here, and "these four are present" would have gone on
     /// passing with it still in the menu.
-    @Test("offers exactly Clear All, Settings, About and Quit, in that order")
+    @Test("offers exactly Clear All, All Clippings, Settings, About and Quit, in that order")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
 
@@ -89,6 +89,7 @@ struct StatusMenuTests {
 
         #expect(titles == [
             Strings.menuClearAll.text,
+            Strings.menuAllClippings.text,
             Strings.menuSettings.text,
             Strings.menuAbout.text,
             Strings.menuQuit.text,
@@ -308,5 +309,61 @@ struct StatusMenuTests {
         refresh(menu)
         refresh(menu)
         #expect(menu.menu.items.count == before)
+    }
+
+    @Test("All Clippings offers exactly Paste and Export…")
+    func allClippingsSubmenu() {
+        let (_, menu) = makeMenu(clips: ["a"])
+        let submenu = menu.menu.item(withTitle: Strings.menuAllClippings.text)?.submenu
+        #expect(submenu?.items == [menu.pasteAllItem, menu.exportAllItem])
+        #expect(submenu?.items.map(\.title) == [
+            Strings.menuAllClippingsPaste.text,
+            Strings.menuAllClippingsExport.text,
+        ])
+    }
+
+    @Test("Paste and Export… each reach their own callback")
+    func allClippingsCallbacks() {
+        let (_, menu) = makeMenu(clips: ["a"])
+        var calls: [String] = []
+        menu.onPasteAll = { calls.append("paste") }
+        menu.onExportAll = { calls.append("export") }
+
+        choose(menu.pasteAllItem)
+        choose(menu.exportAllItem)
+
+        #expect(calls == ["paste", "export"])
+    }
+
+    /// A nil action, as for the placeholder row: isEnabled would be
+    /// recomputed by AppKit at display time, so asserting it proves nothing.
+    @Test("Paste and Export… are off while the history is empty, and on once it is not")
+    func allClippingsNeedAClipping() {
+        let (store, menu) = makeMenu()
+        #expect(menu.pasteAllItem.action == nil)
+        #expect(menu.exportAllItem.action == nil)
+
+        store.add(Clip.fixture("a"))
+        refresh(menu)
+        #expect(menu.pasteAllItem.action != nil)
+        #expect(menu.exportAllItem.action != nil)
+
+        store.clear()
+        refresh(menu)
+        #expect(menu.pasteAllItem.action == nil)
+    }
+
+    @Test("Paste and Export… do nothing for a history emptied since the last rebuild")
+    func allClippingsIgnoreAnEmptiedHistory() {
+        let (store, menu) = makeMenu(clips: ["a"])
+        var calls = 0
+        menu.onPasteAll = { calls += 1 }
+        menu.onExportAll = { calls += 1 }
+        store.clear()
+
+        choose(menu.pasteAllItem)
+        choose(menu.exportAllItem)
+
+        #expect(calls == 0)
     }
 }

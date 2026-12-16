@@ -117,6 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
+        statusMenu.onPasteAll = { [weak self] in self?.pasteAll() }
+        statusMenu.onExportAll = { [weak self] in
+            guard let self else { return }
+            AllClippings.export(store.clips)
+        }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item
@@ -322,6 +327,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"
             )
+        }
+    }
+
+    /// Pastes the whole history into the application the user came from, as
+    /// `choose(_:into:)` does a single clip.
+    private func pasteAll() {
+        let target = appBeforeTheMenu
+        let count = store.count
+        Task { [weak self] in
+            guard let self, let paster else { return }
+            let outcome = await AllClippings.paste(from: store, with: paster, into: target)
+            Log.clipboard.info("pasted all \(count) clippings: \(outcome.rawValue, privacy: .public)")
         }
     }
 

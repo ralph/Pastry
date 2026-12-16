@@ -32,6 +32,12 @@ HOW TO TEST IT, IN ABOUT A MINUTE
    walking back through the history. Release the modifier keys and the
    clipping you stopped on is pasted.
 
+All Clippings, in the same menu under Clear All, acts on the whole history:
+Paste puts every clipping, oldest first and one per line, into the application
+you were typing in, and Export... saves the same text to a file you pick in a
+save panel. That save panel is the only use of the
+com.apple.security.files.user-selected.read-write entitlement.
+
 Settings, reachable from the same menu, let you change the keyboard shortcut,
 how many clippings are kept, how many are shown, and whether the app starts at
 login. About Pastry and Quit Pastry are in the same menu.
