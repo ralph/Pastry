@@ -352,4 +352,18 @@ struct StatusMenuTests {
         refresh(menu)
         #expect(menu.pasteAllItem.action == nil)
     }
+
+    @Test("Paste and Export… do nothing for a history emptied since the last rebuild")
+    func allClippingsIgnoreAnEmptiedHistory() {
+        let (store, menu) = makeMenu(clips: ["a"])
+        var calls = 0
+        menu.onPasteAll = { calls += 1 }
+        menu.onExportAll = { calls += 1 }
+        store.clear()
+
+        choose(menu.pasteAllItem)
+        choose(menu.exportAllItem)
+
+        #expect(calls == 0)
+    }
 }

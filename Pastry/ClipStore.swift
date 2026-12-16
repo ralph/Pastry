@@ -56,7 +56,6 @@ final class ClipStore {
         clips.indices.contains(index) ? clips[index] : nil
     }
 
-
     /// The newest clips whose text contains `query`, case-insensitively.
     ///
     /// Matches the stored text rather than the row's display text, so a phrase

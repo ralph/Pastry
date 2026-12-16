@@ -291,11 +291,16 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         store.clear()
     }
 
+    // The nil action set on each rebuild is what normally stops these. The
+    // guard is for a history emptied since: pasting nothing would put an
+    // empty string on the pasteboard and lose what the user had copied.
     @objc private func pasteAll() {
+        guard store.count > 0 else { return }
         onPasteAll?()
     }
 
     @objc private func exportAll() {
+        guard store.count > 0 else { return }
         onExportAll?()
     }
 
