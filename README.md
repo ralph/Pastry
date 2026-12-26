@@ -118,8 +118,8 @@ first.
 
 - `Pastry/` — the app. `ClipStore` is the history, `ClipboardMonitor` watches
   the pasteboard, `StatusMenu` is the menu, `BezelController` and friends are
-  the bezel, `Paster` sends the keystroke, `HistoryStore` and `DebouncedSaver`
-  put it on disk.
+  the bezel, `Paster` sends the keystroke, `HistoryDatabase` keeps the
+  history on disk.
 - `Pastry/Localizable.xcstrings` — every string the app shows, in English and
   German, with a comment on each saying where it lands. `Strings` is the only
   way to read it: one case per key, so a string in the catalog that no code

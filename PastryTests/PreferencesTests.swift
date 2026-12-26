@@ -209,7 +209,7 @@ struct PreferencesTests {
     }
 
     /// Otherwise holding down a stepper would re-trim the history and
-    /// schedule a write of it on every repeat that changed nothing.
+    /// save it on every repeat that changed nothing.
     @Test("stays silent when a value is set to what it already is")
     func staysSilentWhenNothingChanges() {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
@@ -251,7 +251,7 @@ struct PreferencesTests {
     }
 
     /// Compared after clamping, not before. Otherwise holding a stepper at
-    /// its limit would re-trim the history and schedule a disk write on
+    /// its limit would re-trim the history and save it on
     /// every tick that moved nothing.
     @Test("stays silent when an out-of-range value clamps to what it already is")
     func staysSilentWhenTheClampChangesNothing() {

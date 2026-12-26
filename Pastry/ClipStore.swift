@@ -48,10 +48,11 @@ final class ClipStore {
     /// split across a line break still matches, and a long clip matches on
     /// words past the forty characters a row can show.
     func search(_ query: String, limit: Int) -> [Clip] {
-        let matches = query.isEmpty
-            ? clips
-            : clips.filter { $0.text.localizedCaseInsensitiveContains(query) }
-        return Array(matches.prefix(limit))
+        guard !query.isEmpty else { return Array(clips.prefix(limit)) }
+        // Lazy, so that it stops at the limit rather than at the last clip.
+        return Array(
+            clips.lazy.filter { $0.text.localizedCaseInsensitiveContains(query) }.prefix(limit)
+        )
     }
 
     /// Inserts at the top. Text already in the history moves up instead of
@@ -88,29 +89,22 @@ final class ClipStore {
         guard !edited.displayText.isEmpty, edited != current else { return }
 
         clips.removeAll { $0.text == text && $0.id != clip.id }
-        if let index = firstIndex(of: clip) {
-            clips[index] = edited
-        } else {
-            clips.insert(edited, at: 0)
-            trim()
-        }
+        guard let index = firstIndex(of: clip) else { return add(edited) }
+        clips[index] = edited
         onChange?()
     }
 
-    /// Where a clip is now.
+    /// Where a clip is now, whatever its text says by now.
     ///
-    /// For a caller holding a clip it read earlier and needing to know what
-    /// moved underneath it since.
+    /// For a caller holding a clip it read earlier: capture continues in the
+    /// meantime, so the position it saw may hold something else.
     func firstIndex(of clip: Clip) -> Int? {
         clips.firstIndex { $0.id == clip.id }
     }
 
     /// Removes a clip from the history.
     ///
-    /// By identity rather than position, like `moveToTop(_:)`: the caller is
-    /// acting on a clip it read earlier, and capture continues in
-    /// the meantime, so the position it saw may now hold something else. A
-    /// clip that is no longer there is not an error — it may have been
+    /// A clip that is no longer there is not an error — it may have been
     /// trimmed away or already removed.
     func remove(_ clip: Clip) {
         guard let index = firstIndex(of: clip) else { return }
@@ -121,10 +115,10 @@ final class ClipStore {
     /// Moves a clip already in the history to the top, keeping its source app
     /// and date.
     ///
-    /// By identity rather than position: the caller may be acting on a list
-    /// that has shifted since it read it. Choosing a clip is also not copying it afresh — the
-    /// bezel shows when the text was first copied, so re-adding it through
-    /// `add(_:)`, which stamps the current date, would be wrong.
+    /// Choosing a clip is not copying it afresh — the bezel shows when the
+    /// text was first copied, so re-adding it through `add(_:)`, which stamps
+    /// the current date, would be wrong.
+    ///
     /// Already at the top is not a move, so nothing is announced: that is
     /// what lets `ClipChoice.choose` promote a clip on both sides of a paste
     /// and pay for the second call only when something arrived in between.
@@ -144,7 +138,7 @@ final class ClipStore {
     /// Replaces the history with what was read from disk.
     ///
     /// Deliberately silent: this *is* the saved state, so announcing it would
-    /// only schedule a write of what was just read.
+    /// only cause a write of what was just read.
     func load(_ clips: [Clip]) {
         self.clips = clips
         trim()

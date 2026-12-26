@@ -218,7 +218,7 @@ final class Preferences {
         let clamped = Self.clamp(newValue, to: range)
         // Compared after clamping, so a write of 5000 to a count already at
         // the ceiling announces nothing. Otherwise holding a stepper at its
-        // limit would re-trim the history and schedule a disk write per tick.
+        // limit would re-trim the history on every tick.
         guard clamped != self[keyPath: keyPath] else { return }
         self[keyPath: keyPath] = clamped
         defaults.set(clamped, forKey: key)

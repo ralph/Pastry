@@ -95,22 +95,13 @@ final class SQLiteConnection {
             return sqlite3_bind_double(statement, index, real)
         case .text(nil):
             return sqlite3_bind_null(statement, index)
-        case .text(var text?):
+        case .text(let text?):
             // With its length, not as a C string: that would end at the first
             // NUL, and a clipping can contain one.
-            return text.withUTF8 { bytes in
-                bytes.withMemoryRebound(to: CChar.self) { characters in
-                    // An empty string may have no address, and a null one
-                    // would be bound as NULL.
-                    guard let address = characters.baseAddress else {
-                        return sqlite3_bind_text(statement, index, "", 0, Self.transient)
-                    }
-                    return sqlite3_bind_text64(
-                        statement, index, address, sqlite3_uint64(characters.count),
-                        Self.transient, UInt8(SQLITE_UTF8)
-                    )
-                }
-            }
+            return sqlite3_bind_text64(
+                statement, index, text, sqlite3_uint64(text.utf8.count),
+                Self.transient, UInt8(SQLITE_UTF8)
+            )
         }
     }
 

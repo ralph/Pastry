@@ -22,7 +22,9 @@ final class HistoryDatabase {
         let rank: Int
     }
 
-    private struct UnknownVersion: Error {}
+    private struct UnknownVersion: Error {
+        let version: Int
+    }
 
     private let url: URL
     private let legacy: LegacyHistory
@@ -45,28 +47,37 @@ final class HistoryDatabase {
     /// between an empty history and that file would delete everything in it.
     func load() -> [Clip] {
         do {
-            return try open()
-        } catch let error as SQLiteError where error.meansDamage {
-            Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
-            url.setAside(as: "history.damaged.sqlite")
-            // It belongs to the file just moved, and SQLite would try to
-            // apply it to the new one.
-            try? FileManager.default.removeItem(at: url.appendingToName("-journal"))
+            do {
+                return try open()
+            } catch let error as SQLiteError where error.meansDamage {
+                Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
+                setDamagedFileAside()
+                return try open()
+            }
         } catch {
-            return startWithoutFile(after: error)
-        }
-
-        do {
-            return try open()
-        } catch {
-            return startWithoutFile(after: error)
+            Log.clipboard.error(
+                "could not open the history, not saving it: \(Self.describe(error), privacy: .public)"
+            )
+            return []
         }
     }
 
-    private func startWithoutFile(after error: Error) -> [Clip] {
-        let code = (error as? SQLiteError)?.code ?? Int32((error as NSError).code)
-        Log.clipboard.error("could not open the history, not saving it: \(code)")
-        return []
+    private func setDamagedFileAside() {
+        url.setAside(as: "history.damaged.sqlite")
+        // It belongs to the file just moved, and SQLite would try to apply it
+        // to the new one.
+        let journal = URL(filePath: url.path(percentEncoded: false) + "-journal")
+        try? FileManager.default.removeItem(at: journal)
+    }
+
+    /// What may be said about an error in the log: never its message, which
+    /// can quote the user's clipboard.
+    private static func describe(_ error: Error) -> String {
+        switch error {
+        case let error as SQLiteError: "SQLite \(error.code)"
+        case let error as UnknownVersion: "schema version \(error.version)"
+        default: "\((error as NSError).domain) \((error as NSError).code)"
+        }
     }
 
     private func open() throws -> [Clip] {
@@ -78,12 +89,14 @@ final class HistoryDatabase {
         // password edited out of a clipping should be gone from here.
         try connection.run("PRAGMA secure_delete = ON")
         try connection.run("PRAGMA journal_mode = DELETE")
+        // Nor should SQLite put any of it into a temporary file elsewhere.
+        try connection.run("PRAGMA temp_store = MEMORY")
 
-        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first
+        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
         let rows = switch version {
         case 0: try create(in: connection)
         case Self.schemaVersion: try read(from: connection)
-        default: throw UnknownVersion()
+        default: throw UnknownVersion(version: version)
         }
 
         // The clips are committed by now, on this launch or an earlier one.
@@ -136,9 +149,10 @@ final class HistoryDatabase {
     }
 
     private func read(from connection: SQLiteConnection) throws -> [Row] {
-        try connection.rows("""
-            SELECT id, text, appName, appBundleURL, date, rank FROM clip ORDER BY rank DESC
-            """) { row in
+        // Sorted here, because SQLite would carry the whole text along.
+        try connection.rows(
+            "SELECT id, text, appName, appBundleURL, date, rank FROM clip"
+        ) { row in
             Row(
                 clip: Clip(
                     id: row.text(0).flatMap(UUID.init) ?? UUID(),
@@ -149,6 +163,7 @@ final class HistoryDatabase {
                 rank: row.integer(5)
             )
         }
+        .sorted { $0.rank > $1.rank }
     }
 
     /// Makes the file hold exactly `clips`, writing only what is different.
@@ -175,7 +190,9 @@ final class HistoryDatabase {
                 for row in changed { try write(row, to: connection) }
             }
         } catch {
-            Log.clipboard.error("could not write the history: \((error as? SQLiteError)?.code ?? 0)")
+            Log.clipboard.error(
+                "could not write the history: \(Self.describe(error), privacy: .public)"
+            )
             return false
         }
         saved = Dictionary(uniqueKeysWithValues: rows.map { ($0.clip.id, $0) })
@@ -203,18 +220,10 @@ final class HistoryDatabase {
     private func ranked(_ clips: [Clip]) -> [Row] {
         var below = 0
         var rows: [Row] = []
-        rows.reserveCapacity(clips.count)
         for clip in clips.reversed() {
-            let current = saved[clip.id]?.rank ?? 0
-            below = current > below ? current : below + 1
+            below = max(saved[clip.id]?.rank ?? 0, below + 1)
             rows.append(Row(clip: clip, rank: below))
         }
         return rows.reversed()
-    }
-}
-
-private extension URL {
-    func appendingToName(_ suffix: String) -> URL {
-        deletingLastPathComponent().appending(path: lastPathComponent + suffix)
     }
 }

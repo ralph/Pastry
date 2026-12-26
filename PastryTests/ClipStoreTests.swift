@@ -73,6 +73,26 @@ struct ClipStoreTests {
         #expect(store.clips.first?.date == Date(timeIntervalSince1970: 200))
     }
 
+    /// The bezel or the window may hold a copy from before an edit. It still
+    /// means the same clip, and never another one that happens to have the
+    /// text it had then.
+    @Test("a clip is found by its identity, not by its text")
+    func identityOutlivesTheText() {
+        let store = ClipStore()
+        let before = Clip.fixture("before", id: UUID())
+        store.add(before)
+        store.replaceText(of: before, with: "after")
+        store.add(Clip.fixture("before", id: UUID()))
+
+        #expect(store.firstIndex(of: before) == 1)
+        store.moveToTop(before)
+        #expect(store.clips.map(\.text) == ["after", "before"])
+        store.remove(before)
+        #expect(store.clips.map(\.text) == ["before"])
+        store.remove(before)
+        #expect(store.count == 1)
+    }
+
     @Test("editing a clip into another one's text leaves one of them")
     func replaceTextMergesDuplicates() {
         let store = ClipStore()
@@ -311,7 +331,7 @@ struct ClipStoreTests {
     }
 
     /// A change that was rejected is not a change. Announcing one would
-    /// schedule a whole-history write on, for instance, every pasteboard poll
+    /// cause a save on, for instance, every pasteboard poll
     /// that turned out to hold nothing worth keeping.
     @Test("stays silent when a mutation changes nothing", arguments: [
         "whitespace", "removeAbsent", "moveAbsent", "moveFirst",

@@ -7,7 +7,7 @@ import Foundation
 /// the user's own System Settings and outlives the test run.
 ///
 /// Shared by more than one suite, which is why it lives here rather than
-/// `private` inside one of them, as `FakeClipboard` and `FakeHistoryFile` do.
+/// `private` inside one of them, as `FakeClipboard` is.
 @MainActor
 final class FakeLoginItem: LoginItem {
     var isEnabled = false
