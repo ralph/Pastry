@@ -13,8 +13,8 @@ enum AppIcon {
         guard let bundle else { return generic }
         if let icon = known[bundle] { return icon }
         let path = bundle.path(percentEncoded: false)
-        let icon = FileManager.default.fileExists(atPath: path)
-            ? NSWorkspace.shared.icon(forFile: path) : generic
+        guard FileManager.default.fileExists(atPath: path) else { return generic }
+        let icon = NSWorkspace.shared.icon(forFile: path)
         known[bundle] = icon
         return icon
     }

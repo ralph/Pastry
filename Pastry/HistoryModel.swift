@@ -74,7 +74,7 @@ final class HistoryModel {
     /// To be called whenever the history has changed.
     func historyChanged() {
         keepSelectionInList()
-        if found != nil { search() }
+        if searching != nil { search() }
     }
 
     // MARK: - The selection
@@ -102,12 +102,22 @@ final class HistoryModel {
     /// take it back for a selection that never changed.
     func select(_ id: Clip.ID?) {
         selection = id
-        guard let editedClip, id != editedClip.id else { return }
-        // Not from inside the click: the question is a modal alert.
-        leaving = Task { if !finishEditing() { selection = editedClip.id } }
+        guard isEditing, !isLeaving else { return }
+        isLeaving = true
+        // Not from inside the click: the question is a modal alert. And not
+        // from a `Task`, which would keep the main queue to itself for as
+        // long as the alert is open, and nothing copied would be noticed.
+        RunLoop.main.perform { [self] in
+            MainActor.assumeIsolated {
+                isLeaving = false
+                guard let editedClip, selection != editedClip.id else { return }
+                if !finishEditing() { selection = editedClip.id }
+            }
+        }
     }
-    /// Readable so that a test can wait for it.
-    @ObservationIgnored private(set) var leaving: Task<Void, Never>?
+    /// Whether the question about the draft is about to be asked. Readable so
+    /// that a test can wait for it.
+    @ObservationIgnored private(set) var isLeaving = false
 
     /// For the window being opened.
     func selectNewest() {

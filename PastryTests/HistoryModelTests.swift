@@ -232,8 +232,10 @@ struct HistoryModelTests {
         model.askAboutDraft = { [model] in offers.append(model.canSave); return answer }
         model.edit()
         model.draftChanged(to: "changed")
+        // Two at once, as a held arrow key sends them: still one question.
+        select("c")
         select("b")
-        await model.leaving?.value
+        await until { !model.isLeaving }
 
         #expect(offers == [true])
         #expect(self.shown == shown)

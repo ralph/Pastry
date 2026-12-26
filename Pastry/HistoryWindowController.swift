@@ -81,7 +81,18 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         model.isWindowKey = false
         // Or every copy from now on would be searched for nothing.
         model.query = ""
+        let wasActive = NSApp.isActive
         setActivationPolicy(.accessory)
+
+        // Giving up the Dock icon gives up the front as well, and would leave
+        // an open Settings window behind whatever is there.
+        let closing = notification.object as? NSWindow
+        if wasActive, let other = NSApp.windows.first(where: {
+            $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled)
+        }) {
+            NSApp.activate(ignoringOtherApps: true)
+            other.makeKeyAndOrderFront(nil)
+        }
     }
 
     // MARK: - ⌘C

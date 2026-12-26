@@ -23,8 +23,9 @@ struct HistoryView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if model.isEditing {
+                // Escape is the text view's own. As a shortcut here it would
+                // also throw the changes away from inside the search field.
                 Button(Strings.historyCancel.text) { model.cancelEditing() }
-                    .keyboardShortcut(.cancelAction)
                 Button(Strings.historySave.text) { model.save() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.canSave)

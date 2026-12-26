@@ -38,6 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the answer — `menuWillOpen` sets this, and the menu's own callback
     /// is what reads it.
     private var appBeforeTheMenu: pid_t?
+    /// Whether the history window was hidden, with ⌘H, when the menu opened.
+    private var wasWindowHidden = false
     /// True between cancelling the menu and the reopen we asked for.
     private var isReopeningMenu = false
 
@@ -239,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         isReopeningMenu = true
+        wasWindowHidden = historyWindow.isOpen && NSApp.isHidden
         previousApp = NSWorkspace.shared.frontmostApplication
         appBeforeTheMenu = previousApp?.processIdentifier
         // Activating would close the menu anyway, so close it deliberately.
@@ -275,6 +278,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Pastry is frontmost here anyway, so yielding is uncontested.
         previousApp?.activate()
         previousApp = nil
+
+        // Opening the menu activated Pastry, which uncovers its window. Later,
+        // because the chosen row may be about to open one, and that stays.
+        guard wasWindowHidden else { return }
+        wasWindowHidden = false
+        afterActivationDelay { _ in
+            if !NSApp.isActive { NSApp.hide(nil) }
+        }
     }
 
     private func afterActivationDelay(_ body: @escaping @MainActor (AppDelegate) -> Void) {
