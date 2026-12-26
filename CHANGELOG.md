@@ -14,6 +14,9 @@ Room for a longer history, and a window to look at it.
   password can go without the clipping going with it, from the clipboard as
   well if it is still there. Pastry has a Dock icon only while this window is
   open.
+- **⌘Q asks while a window is open**, and offers to close only the window, so
+  that Pastry goes on remembering what you copy. ⌘Q once more quits. Quit
+  Pastry in its menu still quits at once.
 - **Pastry can remember up to 1000 clippings**, up from 99. The default is 200
   instead of 40, which also applies to you if you never changed it. The number
   can now be typed in Settings as well as stepped.
