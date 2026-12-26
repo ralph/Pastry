@@ -22,8 +22,11 @@ needs no fonts and the menu bar needs no cleaning up.
 
 ## 1. A throwaway home
 
-The app reads `~/Library/Application Support/Pastry/history.json`, so the shots
-are taken of a history that is not the user's:
+The app keeps its history in `~/Library/Application Support/Pastry`, so the
+shots are taken of a history that is not the user's. It is a database since
+1.1.0, but the first launch still imports the `history.json` of the versions
+before, and that is what the script writes. First launch only: for another
+history, start from an empty home.
 
 ```bash
 RIG=/tmp/pastry-shots
@@ -106,6 +109,15 @@ Four things that are easy to get wrong:
 - **The second scissors.** Two instances put two icons in the menu bar. It does
   not matter: the whole strip comes from the reference anyway.
 
+**If the scissors are not in the menu bar**, there is nothing to click. macOS
+hides the icons that do not fit beside the notch, and a second Pastry is the
+first to go: `menu bar 2` is then missing altogether. Shots 1 and 3 for 1.1.0
+were taken from a throwaway copy of the source that opens its own menu, with
+`statusMenu.menu.popUp(positioning: nil, at: NSPoint(x: 822, y: 917), in: nil)`
+in place of both the click and the button's `performClick`. It is the same menu
+in the same place under the bar. Four points higher and it loses its bottom
+margin.
+
 And check the screen is yours again by listing the process, not by re-running
 the pattern you killed with: a pattern that matched nothing kills nothing and
 then reports that nothing is running.
@@ -125,7 +137,9 @@ leave the status item, which is not ours to choose, so the crop is the one that
 makes the rows above the search field land on the reference's. It prints the
 offset it picked and how close the match is; a mean difference of a few units
 out of 255 is the dither and the rescaling, and anything much larger means it
-matched the wrong thing.
+matched the wrong thing. The search takes minutes. When you know where the menu
+was, pass the crop with `--at` instead: the menu's left edge belongs at x = 1570
+in shot 1 and x = 1588 in shot 3, right under the scissors.
 
 `site` cannot do the same, because its crop is the capture at its own scale and
 has no second copy of the menu to line up with. `--at` is the top-left corner
@@ -135,6 +149,42 @@ measure it against the picture being replaced.
 Then, before committing or uploading, run the PNGs through **ImageOptim** —
 around 12% off these, losslessly. It leaves WebP alone, which `cwebp -q 90`
 has already handled.
+
+## The windows, shots 4, 5 and 6
+
+These three need no backdrop. The history window is nearly opaque, so
+`screencapture -l` gets it right, alone and with its shadow, whatever is
+behind it. Its first clipping is the one it opens on, which is what `--first`
+is for: `code` for shot 5, `login` for shot 6.
+
+```bash
+python3 tools/screenshots/compose.py history --language de --first code \
+  --out "$RIG/window/Library/Application Support/Pastry/history.json"
+CFFIXED_USER_HOME="$RIG/window" /Applications/Pastry.app/Contents/MacOS/Pastry \
+  -AppleLanguages '(de)' -AppleLocale de_DE & DEMO=$!
+# Open the window from the menu. For shot 6, press ⌘E and select the password.
+screencapture -x -l "$WINDOW_ID" "$RIG/raw-window.png"
+kill $DEMO
+
+swiftc -O -o "$RIG/headline" tools/screenshots/headline.swift
+python3 tools/screenshots/compose.py panel docs/appstore/screenshots/01-menu.png \
+  --out "$RIG/panel.png" --region 2880x1800 --align center \
+  --head-top 170 --sub-top 325 --renderer "$RIG/headline" \
+  --head "Alles auf einen Blick." --sub "…"
+python3 tools/screenshots/compose.py window "$RIG/raw-window.png" "$RIG/panel.png" \
+  --out docs/appstore/screenshots/de/05-window.png
+```
+
+`$WINDOW_ID` is the window's `kCGWindowNumber`, from `CGWindowListCopyWindowInfo`
+filtered on `$DEMO`'s process id. The window has to be the active one, or its
+three buttons are grey. The words are in `docs/appstore/metadata.md` and
+`metadata-de.md`.
+
+Shot 4 is Settings, taken the same way, with `--head-top 283 --sub-top 470` for
+the panel and `--scale 15/14 --top 601` for the window. **Launch Pastry at
+login** shows what macOS says about the copy being photographed, and is off for
+one that is not a login item. A user finds it on, so the throwaway copy answers
+yes there rather than being registered on the Mac it is photographed on.
 
 ## The headlines, for a set that has no reference
 
