@@ -42,6 +42,22 @@ struct HistoryWindowControllerTests {
         fixture.controller.window?.close()
     }
 
+    /// Without any help from the main menu, which has no Close until the
+    /// first time a menu is opened.
+    @Test("⌘W closes the window")
+    func commandWCloses() throws {
+        let fixture = Fixture()
+        fixture.controller.show()
+        let window = try #require(fixture.controller.window)
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "w",
+            charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13
+        ))
+        #expect(window.performKeyEquivalent(with: event))
+        #expect(!fixture.controller.isOpen)
+    }
+
     @Test("a closed window is gone, and so is its search")
     func closedWindowIsReleased() async {
         let fixture = Fixture()

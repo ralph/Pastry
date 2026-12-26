@@ -19,6 +19,9 @@ struct HistoryView: View {
         .toolbar { toolbar }
     }
 
+    /// ⌘E and ⌘S are here as well as in the main menu, which SwiftUI brings up
+    /// to date only when it is opened: until then its rows are as disabled as
+    /// they were at launch, and so are their shortcuts.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -28,12 +31,14 @@ struct HistoryView: View {
                 Button(Strings.historyCancel.text) { model.cancelEditing() }
                 Button(Strings.historySave.text) { model.save() }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut("s")
                     .disabled(!model.canSave)
             } else {
                 Group {
                     Button(Strings.historyCopy.text, systemImage: "doc.on.clipboard") { model.putOnClipboard() }
                         .help(Strings.historyCopy.text)
                     Button(Strings.historyEdit.text, systemImage: "pencil") { model.edit() }
+                        .keyboardShortcut("e")
                         .help(Strings.historyEdit.text)
                     Button(Strings.historyDelete.text, systemImage: "trash") { model.delete() }
                         .help(Strings.historyDelete.text)
@@ -48,6 +53,7 @@ struct HistoryView: View {
 
 private struct ClipList: View {
     let model: HistoryModel
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         let clips = model.clips
@@ -56,6 +62,13 @@ private struct ClipList: View {
                 ForEach(clips) { ClipRow(clip: $0) }
             }
             .onDeleteCommand { model.delete() }
+            // Where the arrow keys, ⌘C and ⌫ belong, when the window opens and
+            // again after editing. Left alone, the text takes the focus.
+            .focused($isFocused)
+            .onAppear { isFocused = true }
+            .onChange(of: model.isEditing) { _, isEditing in
+                if !isEditing { isFocused = true }
+            }
             // Putting a clipping on the clipboard moves it up, perhaps out of
             // sight. The one the user is working with is worth following.
             .onChange(of: clips.first?.id) { _, first in
@@ -198,9 +211,9 @@ private struct FindCommand: View {
     let model: HistoryModel
 
     var body: some View {
-        Button(Strings.historyFind.text) { model.find() }
+        // Not disabled, for the reason given at the toolbar's shortcuts.
+        Button(Strings.historyFind.text) { if model.isWindowKey { model.find() } }
             .keyboardShortcut("f")
-            .disabled(!model.isWindowKey)
     }
 }
 

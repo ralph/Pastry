@@ -4,12 +4,18 @@ import AppKit
 /// guessed interval and hoping. Returns as soon as it is true, and is
 /// bounded so that code which never satisfies it fails this test rather
 /// than hanging the run.
+///
+/// Bounded by the clock and by the number of looks. All tests share one main
+/// actor, and on CI it can be busy for longer than the whole limit; the code
+/// waited for has then had no turn yet, and neither has this.
 @MainActor
 @discardableResult
 func until(_ condition: () -> Bool, within limit: Duration = .seconds(2)) async -> Bool {
     let deadline = ContinuousClock.now.advanced(by: limit)
+    var looks = 0
     while !condition() {
-        guard ContinuousClock.now < deadline else { return false }
+        guard ContinuousClock.now < deadline || looks < 50 else { return false }
+        looks += 1
         try? await Task.sleep(for: .milliseconds(5))
     }
     return true
