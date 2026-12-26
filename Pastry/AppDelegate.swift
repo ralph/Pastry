@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             AllClippings.export(store.clips)
         }
-        statusMenu.onClearAll = { [weak self] in self?.history.deleteFilesSetAside() }
+        statusMenu.onClearAll = { [weak self] in self?.history.eraseAll() }
         item.menu = statusMenu.menu
         self.statusMenu = statusMenu
         statusItem = item

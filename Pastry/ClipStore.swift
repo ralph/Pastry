@@ -49,10 +49,13 @@ final class ClipStore {
     /// words past the forty characters a row can show.
     func search(_ query: String, limit: Int) -> [Clip] {
         guard !query.isEmpty else { return Array(clips.prefix(limit)) }
-        // Lazy, so that it stops at the limit rather than at the last clip.
-        return Array(
-            clips.lazy.filter { $0.text.localizedCaseInsensitiveContains(query) }.prefix(limit)
-        )
+        // By hand, because a lazy filter would look at the clips twice: once
+        // to find where the limit falls and once to collect them.
+        var matches: [Clip] = []
+        for clip in clips where matches.count < limit {
+            if clip.text.localizedCaseInsensitiveContains(query) { matches.append(clip) }
+        }
+        return matches
     }
 
     /// Inserts at the top. Text already in the history moves up instead of

@@ -72,18 +72,19 @@ struct GeneralSettingsView: View {
 /// is too long to click through.
 ///
 /// What is being typed stays in the field until Return is pressed or the
-/// field is left. A `TextField` with a format hands over every keystroke that
-/// makes a number, and lowering this count deletes clippings: typing 100
-/// passes through 1.
+/// field is left, and it stays text: a `TextField` with a format hands over
+/// every keystroke that makes a number, and keeps the last one when the field
+/// is emptied. Lowering this count deletes clippings, and typing 100 passes
+/// through 1.
 private struct RememberField: View {
     @Bindable var preferences: Preferences
-    @State private var typed = 0
+    @State private var typed = ""
     @FocusState private var isEditing: Bool
 
     var body: some View {
         LabeledContent(Strings.settingsRememberLabel.text) {
             HStack(spacing: 6) {
-                TextField(Strings.settingsRememberLabel.text, value: $typed, format: .number)
+                TextField(Strings.settingsRememberLabel.text, text: $typed)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 64)
                     .focused($isEditing)
@@ -98,12 +99,16 @@ private struct RememberField: View {
             }
             .labelsHidden()
         }
-        .onChange(of: preferences.rememberCount, initial: true) { typed = preferences.rememberCount }
+        .onChange(of: preferences.rememberCount, initial: true) { showCount() }
     }
 
     private func confirm() {
-        preferences.rememberCount = typed
-        // Clamped, possibly to what it was, which nothing else would show.
-        typed = preferences.rememberCount
+        if let count = try? Int(typed, format: .number) { preferences.rememberCount = count }
+        // Clamped, or not a number at all: say what counts now.
+        showCount()
+    }
+
+    private func showCount() {
+        typed = preferences.rememberCount.formatted(.number)
     }
 }

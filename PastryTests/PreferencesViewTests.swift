@@ -57,6 +57,13 @@ struct PreferencesViewTests {
         try await confirm()
         #expect(seen == [100, 1_000])
 
+        // The digit is gone again, so there is nothing to confirm.
+        try await enter("1")
+        (field.currentEditor() as? NSTextView)?.deleteBackward(nil)
+        try await confirm()
+        #expect(seen == [100, 1_000])
+        #expect(field.stringValue.filter(\.isNumber) == "1000")
+
         try await enter("50")
         #expect(seen == [100, 1_000])
         #expect(window.makeFirstResponder(nil))

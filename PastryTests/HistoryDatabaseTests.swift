@@ -216,12 +216,31 @@ final class HistoryDatabaseTests {
         #expect(!exists(legacyURL))
     }
 
-    @Test("a legacy file that could not be deleted is not taken over twice")
-    func deletesALeftoverLegacyFile() throws {
+    @Test("goes on with a legacy file that was already being moved over")
+    func importsAfterARename() throws {
+        try writeLegacyFile()
+        try FileManager.default.moveItem(at: legacyURL, to: file("history.imported.json"))
+        #expect(reloaded().map(\.text) == ["newest", "oldest"])
+        #expect(!exists(file("history.imported.json")))
+    }
+
+    @Test("an imported file that could not be deleted is not taken over twice")
+    func deletesALeftoverImportedFile() throws {
+        opened().save([Clip.fixture("current")])
+        try writeLegacyFile()
+        try FileManager.default.moveItem(at: legacyURL, to: file("history.imported.json"))
+        #expect(reloaded().map(\.text) == ["current"])
+        #expect(!exists(file("history.imported.json")))
+    }
+
+    /// Someone went back to 1.0.0 for a while. What was copied then is in
+    /// that file and nowhere else.
+    @Test("a history.json written after the move is left alone")
+    func keepsALaterLegacyFile() throws {
         opened().save([Clip.fixture("current")])
         try writeLegacyFile()
         #expect(reloaded().map(\.text) == ["current"])
-        #expect(!exists(legacyURL))
+        #expect(exists(legacyURL))
     }
 
     @Test("a legacy file that cannot be read is kept under another name")
@@ -234,7 +253,7 @@ final class HistoryDatabaseTests {
     }
 
     /// Going on would delete it: it still has its old name.
-    @Test("an unreadable legacy file that cannot be renamed is left where it is")
+    @Test("an unreadable legacy file that cannot be renamed is not deleted")
     func keepsAnUnreadableLegacyFileItCannotRename() throws {
         try writeLegacyFile("this is not JSON")
         let blocker = file("history.unreadable.json")
@@ -246,24 +265,28 @@ final class HistoryDatabaseTests {
             )
         }
         #expect(reloaded().isEmpty)
-        #expect(try Data(contentsOf: legacyURL) == Data("this is not JSON".utf8))
+        #expect(try Data(contentsOf: file("history.imported.json")) == Data("this is not JSON".utf8))
     }
 
     // MARK: - A file that cannot be used
 
-    @Test("files set aside can be deleted, and only those")
-    func deletesFilesSetAside() throws {
-        try writeLegacyFile("this is not JSON")
-        opened().save([Clip.fixture("before")])
-        try Data(repeating: 0x41, count: 8_192).write(to: url)
+    @Test("erasing leaves nothing of the history on disk")
+    func erasesEverything() throws {
         let database = opened()
-        database.save([Clip.fixture("after")])
-        #expect(exists(file("history.damaged.sqlite")) && exists(file("history.unreadable.json")))
+        database.save([Clip.fixture("hunter2 known")])
+        // Another copy of the app, which this one knows nothing of.
+        let other = opened()
+        other.save([Clip.fixture("hunter2 known"), Clip.fixture("hunter2 unknown")])
+        for name in ["history.damaged.sqlite", "history.unreadable.json", "history.imported.json", "history.json"] {
+            try Data("hunter2".utf8).write(to: file(name))
+        }
 
-        database.deleteFilesSetAside()
+        database.eraseAll()
 
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
             == ["history.sqlite"])
+        #expect(try Data(contentsOf: url).range(of: Data("hunter2".utf8)) == nil)
+        #expect(database.save([Clip.fixture("after")]))
         #expect(reloaded().map(\.text) == ["after"])
     }
 
@@ -303,6 +326,31 @@ final class HistoryDatabaseTests {
         #expect(exists(file("history.damaged.sqlite")))
     }
 
+    @Test("a recovery that fails is tried again by the next save")
+    func retriesTheRecovery() throws {
+        opened().save([Clip.fixture("before")])
+        try Data(repeating: 0x41, count: 8_192).write(to: url)
+        let path = file("history.damaged.sqlite").path(percentEncoded: false)
+        try Data().write(to: file("history.damaged.sqlite"))
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+
+        let database = opened()
+        #expect(!database.save([Clip.fixture("a")]))
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
+
+        #expect(database.save([Clip.fixture("b"), Clip.fixture("a")]))
+        #expect(reloaded().map(\.text) == ["b", "a"])
+        #expect(try Data(contentsOf: file("history.damaged.sqlite")).first == 0x41)
+    }
+
+    @Test("saves an edit that changes only how an accent is written")
+    func savesNormalization() {
+        let database = opened()
+        database.save([Clip.fixture("e\u{301}", id: Clip.fixture("x").id)])
+        database.save([Clip.fixture("\u{e9}", id: Clip.fixture("x").id)])
+        #expect(reloaded().map { Array($0.text.utf8) } == [[0xC3, 0xA9]])
+    }
+
     @Test("waits for another process that is just finishing a write")
     func waitsForABriefLock() async throws {
         opened().save([Clip.fixture("a")])
@@ -321,7 +369,10 @@ final class HistoryDatabaseTests {
     @Test("a later version's file is left alone")
     func leavesALaterVersionAlone() throws {
         opened().save([Clip.fixture("from the future")])
-        try SQLiteConnection(url: url).run("PRAGMA user_version = 99")
+        let future = try SQLiteConnection(url: url)
+        try future.run("PRAGMA user_version = 99")
+        try future.run("PRAGMA journal_mode = WAL")
+        try future.run("PRAGMA wal_checkpoint(TRUNCATE)")
         let before = try Data(contentsOf: url)
 
         let database = HistoryDatabase(url: url)

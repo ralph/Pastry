@@ -133,16 +133,18 @@ Permissions stay as they are: the directory 0700, the file 0600.
 On a launch where the database does not exist yet, or has `user_version` 0
 because an earlier attempt was cut short:
 
-1. Read `history.json` through a separate `LegacyClip` type; each clip gets a
-   new `id`. `Clip` itself no longer needs `Codable`.
+1. Rename `history.json` to `history.imported.json` and read it through a
+   separate `LegacyClip` type; each clip gets a new `id`. `Clip` itself no
+   longer needs `Codable`.
 2. Create the table, insert everything and set `user_version`, in one
    transaction.
-3. Only after the commit, delete `history.json`. Left behind, it would keep
+3. Only after the commit, delete `history.imported.json`. Left behind, it would keep
    every password the user later edits out.
 
 A crash before the commit leaves no version set, and the next launch starts
 over. If only the deletion failed, the next launch sees a finished database
-and deletes the file without importing it again.
+and deletes the file without importing it again. A `history.json` found beside
+a finished database is from going back to 1.0.0 since; it is left alone.
 
 A `history.json` that cannot be read is renamed to `history.unreadable.json`
 and kept, and Pastry starts empty.
@@ -151,7 +153,7 @@ and kept, and Pastry starts empty.
 
 - **Damaged:** renamed to `history.damaged.sqlite`; Pastry starts with a new
   one. If the damage shows only on a write, the new one gets the clips in
-  memory. Clear All deletes this file and `history.unreadable.json`.
+  memory. Clear All deletes this file and every old JSON file.
 - **Cannot be opened for another reason, or has a newer `user_version`:**
   Pastry starts empty, runs from memory for this session and writes nothing.
   Opening it later and saving the difference against an empty list would delete the

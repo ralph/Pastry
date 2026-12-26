@@ -34,10 +34,17 @@ final class HistoryDatabase {
     private var connection: SQLiteConnection?
     /// What the file holds, for `save(_:)` to compare with.
     private var saved: [Clip.ID: Row] = [:]
+    /// What is still to be done about a damaged file. Kept, so that a step
+    /// that fails is tried again by the next `save(_:)`.
+    private var recovery: Recovery?
+
+    private enum Recovery {
+        case setAside, startNew
+    }
 
     init(url: URL = HistoryDatabase.defaultURL) {
         self.url = url
-        legacy = LegacyHistory(url: url.deletingLastPathComponent().appending(path: "history.json"))
+        legacy = LegacyHistory(directory: url.deletingLastPathComponent())
     }
 
     /// Opens the file and returns what is in it, newest first.
@@ -52,9 +59,8 @@ final class HistoryDatabase {
             do {
                 return try open()
             } catch let error as SQLiteError where error.meansDamage {
-                Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
-                try setDamagedFileAside()
-                return try open()
+                noteDamage(error)
+                return try recover()
             }
         } catch {
             Log.clipboard.error(
@@ -64,29 +70,53 @@ final class HistoryDatabase {
         }
     }
 
-    private func setDamagedFileAside() throws {
+    private func noteDamage(_ error: SQLiteError) {
+        Log.clipboard.error("the history is damaged, starting a new file: \(error.code)")
         connection = nil
         saved = [:]
-        try url.setAside(as: Self.damagedName)
-        // It belongs to the file just moved, and SQLite would try to apply it
-        // to the new one.
-        let journal = URL(filePath: url.path(percentEncoded: false) + "-journal")
-        try? FileManager.default.removeItem(at: journal)
+        recovery = .setAside
     }
 
-    /// Deletes the files that were set aside.
+    /// Two steps, because repeating the first after it has worked would put
+    /// the new file in the place of the one worth keeping.
+    private func recover() throws -> [Clip] {
+        if recovery == .setAside {
+            try url.setAside(as: Self.damagedName)
+            // It belongs to the file just moved, and SQLite would try to
+            // apply it to the new one.
+            let journal = URL(filePath: url.path(percentEncoded: false) + "-journal")
+            try? FileManager.default.removeItem(at: journal)
+            recovery = .startNew
+        }
+        let clips = try open()
+        recovery = nil
+        return clips
+    }
+
+    /// Leaves nothing of the history on disk, for Clear All.
     ///
-    /// They are kept for recovering clippings by hand. Someone who clears the
-    /// history wants none of it left, and that includes these.
-    func deleteFilesSetAside() {
-        for name in [Self.damagedName, LegacyHistory.unreadableName] {
+    /// More than saving an empty list. That deletes the clips this instance
+    /// knows, and another one may have added some; and it leaves the files
+    /// kept for recovering clippings by hand.
+    func eraseAll() {
+        do {
+            try connection?.run("DELETE FROM clip")
+            saved = [:]
+        } catch {
+            Log.clipboard.error(
+                "could not erase the history: \(Self.describe(error), privacy: .public)"
+            )
+        }
+        for name in [
+            Self.damagedName, LegacyHistory.unreadableName, LegacyHistory.importedName, LegacyHistory.name,
+        ] {
             let file = url.deletingLastPathComponent().appending(path: name)
             guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { continue }
             do {
                 try FileManager.default.removeItem(at: file)
             } catch {
                 Log.clipboard.error(
-                    "could not delete a file set aside: \(Self.describe(error), privacy: .public)"
+                    "could not delete an old history file: \(Self.describe(error), privacy: .public)"
                 )
             }
         }
@@ -106,6 +136,13 @@ final class HistoryDatabase {
         try createFileIfNeeded()
         let connection = try SQLiteConnection(url: url)
 
+        // First, because the settings below already write to a file that is
+        // in another journal mode.
+        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
+        guard version == 0 || version == Self.schemaVersion else {
+            throw UnknownVersion(version: version)
+        }
+
         // Overwrites what is deleted instead of only forgetting where it was,
         // and keeps no log beside the file that old text could linger in. A
         // password edited out of a clipping should be gone from here.
@@ -114,12 +151,7 @@ final class HistoryDatabase {
         // Nor should SQLite put any of it into a temporary file elsewhere.
         try connection.run("PRAGMA temp_store = MEMORY")
 
-        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
-        let rows = switch version {
-        case 0: try create(in: connection)
-        case Self.schemaVersion: try read(from: connection)
-        default: throw UnknownVersion(version: version)
-        }
+        let rows = try version == 0 ? create(in: connection) : read(from: connection)
 
         // The clips are committed by now, on this launch or an earlier one.
         legacy.delete()
@@ -197,16 +229,17 @@ final class HistoryDatabase {
     @discardableResult
     func save(_ clips: [Clip]) -> Bool {
         do {
-            do {
-                return try write(clips)
-            } catch let error as SQLiteError where error.meansDamage {
-                // Reading does not touch every page, so damage can show only
-                // now. All of it is in memory: start a new file with it.
-                Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
-                try setDamagedFileAside()
-                _ = try open()
-                return try write(clips)
+            if recovery == nil {
+                do {
+                    return try write(clips)
+                } catch let error as SQLiteError where error.meansDamage {
+                    // Reading does not touch every page, so damage can show
+                    // only now. All of it is in memory: a new file gets that.
+                    noteDamage(error)
+                }
             }
+            _ = try recover()
+            return try write(clips)
         } catch {
             Log.clipboard.error(
                 "could not write the history: \(Self.describe(error), privacy: .public)"

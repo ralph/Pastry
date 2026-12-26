@@ -93,6 +93,15 @@ struct ClipStoreTests {
         #expect(store.count == 1)
     }
 
+    /// Equal to Swift, but not the same thing to paste.
+    @Test("an edit that changes only how an accent is written counts")
+    func replaceTextSeesNormalization() {
+        let store = ClipStore()
+        store.add(Clip.fixture("e\u{301}"))
+        store.replaceText(of: Clip.fixture("e\u{301}"), with: "\u{e9}")
+        #expect(store.clips.map { Array($0.text.utf8) } == [[0xC3, 0xA9]])
+    }
+
     @Test("editing a clip into another one's text leaves one of them")
     func replaceTextMergesDuplicates() {
         let store = ClipStore()

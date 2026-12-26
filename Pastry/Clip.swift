@@ -39,6 +39,14 @@ struct Clip: Equatable, Identifiable, Sendable {
         self.date = date
     }
 
+    /// Exactly the same clip, byte for byte. `String` calls an é in one piece
+    /// and an e with an accent equal, but they are different things to paste,
+    /// and an edit from one to the other has to be saved.
+    static func == (a: Clip, b: Clip) -> Bool {
+        a.id == b.id && a.date == b.date && a.appName == b.appName
+            && a.appBundleURL == b.appBundleURL && a.text.hasSameBytes(as: b.text)
+    }
+
     var source: SourceApp { SourceApp(name: appName, bundleURL: appBundleURL) }
 
     /// The clip as the bezel shows it: the real text, line breaks and all,
@@ -84,5 +92,19 @@ struct Clip: Equatable, Identifiable, Sendable {
 
         guard collapsed.count > Self.displayLength else { return collapsed }
         return String(collapsed.prefix(Self.displayLength - 1)) + "…"
+    }
+}
+
+private extension String {
+    func hasSameBytes(as other: String) -> Bool {
+        let result = utf8.withContiguousStorageIfAvailable { mine in
+            other.utf8.withContiguousStorageIfAvailable { theirs in
+                guard mine.count == theirs.count else { return false }
+                guard let a = mine.baseAddress, let b = theirs.baseAddress else { return true }
+                // Usually the very same storage, however long the text is.
+                return a == b || memcmp(a, b, mine.count) == 0
+            }
+        }
+        return (result ?? nil) ?? utf8.elementsEqual(other.utf8)
     }
 }
