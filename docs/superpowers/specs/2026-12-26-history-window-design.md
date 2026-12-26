@@ -34,7 +34,7 @@ undo for deletions, and any change to how the menu's search or the bezel work.
 | Edited text still on the clipboard | replaced there too |
 | Putting back | one action: on the clipboard, and to the top of the history |
 | Deleting | no confirmation, as in the bezel |
-| Closing the window | leaves Pastry running; ⌘Q quits it |
+| Closing the window | leaves Pastry running; ⌘Q asks whether to quit or only close the window |
 | Delivery | two pull requests: the database, then the window |
 
 Two alternatives were considered and set aside:
