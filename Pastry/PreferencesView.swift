@@ -22,11 +22,13 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                // Steppers rather than free text fields: the range is the
-                // whole of the validation, and a stepper cannot express a
-                // value outside it.
-                countStepper(.settingsRememberLabel, $preferences.rememberCount)
-                countStepper(.settingsDisplayLabel, $preferences.displayCount)
+                RememberField(preferences: preferences)
+                Stepper(value: $preferences.displayCount, in: Preferences.displayRange) {
+                    LabeledContent(
+                        Strings.settingsDisplayLabel.text,
+                        value: Strings.settingsClippingsValue.text(count: preferences.displayCount)
+                    )
+                }
             } footer: {
                 Text(Strings.settingsCountsFooter.text)
                     .font(.caption)
@@ -64,16 +66,77 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
     }
+}
 
-    /// A stepper over a count of clippings, with the count spelled out beside
-    /// it. The two rows differ only in their label and their binding, so they
-    /// are one function rather than two near-identical blocks.
-    private func countStepper(_ label: Strings, _ value: Binding<Int>) -> some View {
-        Stepper(value: value, in: Preferences.countRange) {
-            LabeledContent(
-                label.text,
-                value: Strings.settingsClippingsValue.text(count: value.wrappedValue)
-            )
+/// How many clippings to keep: a field beside the stepper, because the range
+/// is too long to click through.
+private struct RememberField: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        LabeledContent(Strings.settingsRememberLabel.text) {
+            HStack(spacing: 6) {
+                CountField(label: Strings.settingsRememberLabel.text, count: $preferences.rememberCount)
+                    .frame(width: 64)
+                Stepper(
+                    Strings.settingsRememberLabel.text,
+                    value: $preferences.rememberCount,
+                    in: Preferences.rememberRange,
+                    step: 10
+                )
+                .labelsHidden()
+            }
+        }
+    }
+}
+
+/// A number that counts only once it has been typed out: at Return, or when
+/// the field is left.
+///
+/// Lowering Remember deletes clippings, and typing 100 passes through 1. A
+/// SwiftUI `TextField` with a format hands over every step of that. One with
+/// text and a focus state did better, but on losing the focus it could still
+/// see the text of a moment before. AppKit says when editing ended, and by
+/// then the field holds what the user typed.
+private struct CountField: NSViewRepresentable {
+    let label: String
+    @Binding var count: Int
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: "")
+        field.alignment = .right
+        field.setAccessibilityLabel(label)
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.count = $count
+        // Not on every update, which would take away what is being typed.
+        if context.coordinator.shown != count { context.coordinator.show(count, in: field) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(count: $count) }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var count: Binding<Int>
+        private(set) var shown: Int?
+
+        init(count: Binding<Int>) {
+            self.count = count
+        }
+
+        func show(_ count: Int, in field: NSTextField) {
+            shown = count
+            field.stringValue = count.formatted(.number)
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            if let typed = try? Int(field.stringValue, format: .number) { count.wrappedValue = typed }
+            // Clamped, or not a number at all: say what counts now.
+            show(count.wrappedValue, in: field)
         }
     }
 }

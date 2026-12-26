@@ -101,6 +101,8 @@ System Settings, so it is not needed earlier.
   nothing to support.
 - Swift 6, Xcode 27.
 - `LSUIElement` agent app: no Dock icon, no main window, no menu bar menus.
+  From 1.1.0 there is a window, and a Dock icon while it is open: see
+  [its design](2026-12-26-history-window-design.md).
 - Not sandboxed. Hardened runtime, Developer ID signed and notarized.
 - Bundle identifier: `de.rvdh.Pastry`. Team ID `89S4HZY343`.
 - Accessibility permission is required to synthesize the paste keystroke.
@@ -412,6 +414,9 @@ Changing it takes effect at once: `BezelController.hotKey` is settable, and
 the release check and the key map both read it afresh.
 
 ## 7. Persistence
+
+> Superseded from 1.1.0 by [the history window's design](2026-12-26-history-window-design.md),
+> which moves the history to SQLite.
 
 History is stored as JSON at
 `~/Library/Application Support/Pastry/history.json`, not in `UserDefaults` as

@@ -198,8 +198,11 @@ struct StatusMenuTests {
     @Test("Clear All empties the history and the rows")
     func clearAllEmptiesTheStore() {
         let (store, menu) = makeMenu(clips: ["a", "b"])
+        var cleared = 0
+        menu.onClearAll = { cleared += 1 }
         choose(menu.menu.item(withTitle: Strings.menuClearAll.text)!)
         #expect(store.count == 0)
+        #expect(cleared == 1, "so that copies set aside on disk go as well")
         refresh(menu)
         #expect(menu.menu.items.first?.title == Strings.menuEmptyNoClippings.text)
     }

@@ -37,6 +37,96 @@ struct ClipStoreTests {
         #expect(store.clips.first?.date == Date(timeIntervalSince1970: 200))
     }
 
+    /// The window shows a clip by its identity. Copying the same text again
+    /// must not make the one on screen disappear.
+    @Test("a duplicate stays the same clip")
+    func duplicateKeepsItsIdentity() {
+        let store = ClipStore()
+        let first = Clip.fixture("a", id: UUID())
+        store.add(first)
+        store.add(Clip.fixture("a", id: UUID()))
+        #expect(store.clips.map(\.id) == [first.id])
+    }
+
+    @Test("editing keeps a clip's place, identity, app and date")
+    func replaceTextKeepsEverythingElse() {
+        let store = ClipStore()
+        let secret = Clip.fixture("user:secret", app: "Terminal", at: 100)
+        store.add(Clip.fixture("oldest"))
+        store.add(secret)
+        store.add(Clip.fixture("newest"))
+
+        store.replaceText(of: secret, with: "user:")
+
+        #expect(store.clips.map(\.text) == ["newest", "user:", "oldest"])
+        #expect(store.clips[1] == Clip.fixture("user:", app: "Terminal", at: 100, id: secret.id))
+    }
+
+    /// An edit can take longer than the clip stays as it was: copying its old
+    /// text again in the meantime gives it a newer app and date.
+    @Test("editing keeps the stored clip's app and date, not the caller's copy")
+    func replaceTextPrefersTheStoredClip() {
+        let store = ClipStore()
+        store.add(Clip.fixture("shared", app: "Safari", at: 200))
+        store.replaceText(of: Clip.fixture("shared", app: "Stale", at: 1), with: "edited")
+        #expect(store.clips.first?.appName == "Safari")
+        #expect(store.clips.first?.date == Date(timeIntervalSince1970: 200))
+    }
+
+    /// The bezel or the window may hold a copy from before an edit. It still
+    /// means the same clip, and never another one that happens to have the
+    /// text it had then.
+    @Test("a clip is found by its identity, not by its text")
+    func identityOutlivesTheText() {
+        let store = ClipStore()
+        let before = Clip.fixture("before", id: UUID())
+        store.add(before)
+        store.replaceText(of: before, with: "after")
+        store.add(Clip.fixture("before", id: UUID()))
+
+        #expect(store.firstIndex(of: before) == 1)
+        store.moveToTop(before)
+        #expect(store.clips.map(\.text) == ["after", "before"])
+        store.remove(before)
+        #expect(store.clips.map(\.text) == ["before"])
+        store.remove(before)
+        #expect(store.count == 1)
+    }
+
+    /// Equal to Swift, but not the same thing to paste.
+    @Test("an edit that changes only how an accent is written counts")
+    func replaceTextSeesNormalization() {
+        let store = ClipStore()
+        store.add(Clip.fixture("e\u{301}"))
+        store.replaceText(of: Clip.fixture("e\u{301}"), with: "\u{e9}")
+        #expect(store.clips.map { Array($0.text.utf8) } == [[0xC3, 0xA9]])
+    }
+
+    @Test("editing a clip into another one's text leaves one of them")
+    func replaceTextMergesDuplicates() {
+        let store = ClipStore()
+        store.add(Clip.fixture("edited"))
+        store.add(Clip.fixture("between"))
+        store.add(Clip.fixture("same"))
+
+        store.replaceText(of: Clip.fixture("edited"), with: "same")
+
+        #expect(store.clips.map(\.text) == ["between", "same"])
+        #expect(store.clips.last?.id == Clip.fixture("edited").id)
+    }
+
+    @Test("an edited clip that has left the history comes back at the top")
+    func replaceTextBringsBackAClip() {
+        let store = ClipStore(rememberCount: 2)
+        let edited = Clip.fixture("edited", app: "Terminal", at: 1)
+        for clip in [edited, Clip.fixture("2"), Clip.fixture("3")] { store.add(clip) }
+
+        store.replaceText(of: edited, with: "worth keeping")
+
+        #expect(store.clips.map(\.text) == ["worth keeping", "3"])
+        #expect(store.clips.first?.appName == "Terminal")
+    }
+
     @Test("never stores empty text")
     func ignoresEmptyText() {
         let store = ClipStore()
@@ -223,50 +313,45 @@ struct ClipStoreTests {
         #expect(store.search("second", limit: 10).count == 1)
     }
 
-    @Test("announces every change to the list", arguments: [
-        ("add", ClipStore.Urgency.routine),
-        ("remove", .immediate),
-        ("clear", .immediate),
-        ("moveToTop", .routine),
-        ("rememberCountLowered", .immediate),
-        ("rememberCountRaised", .routine),
+    @Test("announces every change to the list once", arguments: [
+        "add", "remove", "clear", "moveToTop", "replaceText",
+        "rememberCountLowered", "rememberCountRaised",
     ])
-    func announcesChanges(mutation: String, expected: ClipStore.Urgency) {
-        let store = ClipStore()
+    func announcesChanges(mutation: String) {
+        let store = ClipStore(rememberCount: 40)
         store.add(Clip.fixture("seed one"))
         store.add(Clip.fixture("seed two"))
 
-        var announced: [ClipStore.Urgency] = []
-        store.onChange = { announced.append($0) }
+        var changes = 0
+        store.onChange = { changes += 1 }
 
         switch mutation {
         case "add": store.add(Clip.fixture("another"))
         case "remove": store.remove(Clip.fixture("seed two"))
         case "clear": store.clear()
         case "moveToTop": store.moveToTop(Clip.fixture("seed one"))
-        // Lowering it throws clips away, which is a deletion and has to
-        // reach the disk now. Raising it throws nothing away.
+        case "replaceText": store.replaceText(of: Clip.fixture("seed one"), with: "edited")
         case "rememberCountLowered": store.rememberCount = 1
         case "rememberCountRaised": store.rememberCount = 80
         default: Issue.record("unknown mutation \(mutation)")
         }
 
-        #expect(announced == [expected])
+        #expect(changes == 1)
     }
 
     /// A change that was rejected is not a change. Announcing one would
-    /// schedule a whole-history write on, for instance, every pasteboard poll
+    /// cause a save on, for instance, every pasteboard poll
     /// that turned out to hold nothing worth keeping.
     @Test("stays silent when a mutation changes nothing", arguments: [
         "whitespace", "removeAbsent", "moveAbsent", "moveFirst",
-        "sameRememberCount",
+        "sameRememberCount", "replaceWithSameText", "replaceWithBlank",
     ])
     func staysSilentWhenNothingChanges(mutation: String) {
         let store = ClipStore()
         store.add(Clip.fixture("only"))
 
         var changes = 0
-        store.onChange = { _ in changes += 1 }
+        store.onChange = { changes += 1 }
 
         switch mutation {
         case "whitespace": store.add(Clip.fixture("   \n  "))
@@ -276,6 +361,8 @@ struct ClipStoreTests {
         case "removeAbsent": store.remove(Clip.fixture("never added"))
         case "moveAbsent": store.moveToTop(Clip.fixture("never added"))
         case "moveFirst": store.moveToTop(Clip.fixture("only"))
+        case "replaceWithSameText": store.replaceText(of: Clip.fixture("only"), with: "only")
+        case "replaceWithBlank": store.replaceText(of: Clip.fixture("only"), with: " \n ")
         default: Issue.record("unknown mutation \(mutation)")
         }
 
@@ -287,7 +374,7 @@ struct ClipStoreTests {
     func loadIsNotAChange() {
         let store = ClipStore()
         var changes = 0
-        store.onChange = { _ in changes += 1 }
+        store.onChange = { changes += 1 }
         store.load([Clip.fixture("from disk")])
         #expect(changes == 0)
         #expect(store.clips.map(\.text) == ["from disk"])

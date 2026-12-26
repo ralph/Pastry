@@ -41,8 +41,8 @@ combination is yours to change.
 Enter and forward delete work too.
 
 **Keeps the history across launches**, in
-`~/Library/Application Support/Pastry/history.json`, in a directory only you
-can read.
+`~/Library/Application Support/Pastry/history.sqlite`, in a directory only you
+can read. Text you delete is overwritten in that file, not just forgotten.
 
 **Speaks English and German**, following whichever language macOS is set to.
 There is nothing to choose: a language setting inside one app is a setting in
@@ -63,7 +63,7 @@ Under **Settings…** in the menu, or ⌘, in the bezel. Two tabs:
 
 | General | |
 | --- | --- |
-| Remember | how many clippings to keep — 1 to 99, default 40 |
+| Remember | how many clippings to keep — 1 to 1000, default 200 |
 | Display in menu | how many to show in the menu — 1 to 99, default 30 |
 | Launch Pastry at login | on by default; read from the system, so changing it in System Settings wins |
 
@@ -118,8 +118,8 @@ first.
 
 - `Pastry/` — the app. `ClipStore` is the history, `ClipboardMonitor` watches
   the pasteboard, `StatusMenu` is the menu, `BezelController` and friends are
-  the bezel, `Paster` sends the keystroke, `HistoryStore` and `DebouncedSaver`
-  put it on disk.
+  the bezel, `Paster` sends the keystroke, `HistoryDatabase` keeps the
+  history on disk.
 - `Pastry/Localizable.xcstrings` — every string the app shows, in English and
   German, with a comment on each saying where it lands. `Strings` is the only
   way to read it: one case per key, so a string in the catalog that no code

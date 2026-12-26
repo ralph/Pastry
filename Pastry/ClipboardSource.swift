@@ -88,9 +88,9 @@ struct SystemClipboard: ClipboardSource {
     /// cancelled, so whatever runs it holds its thread rather than
     /// suspending. On the cooperative pool that is one of about as many
     /// threads as the machine has cores, and losing them stops every piece of
-    /// `async` work in the process: the poll loop, the debounced save, the
-    /// paste, and the deadline in `ClipboardMonitor.write(_:)` that is meant
-    /// to rescue the paste.
+    /// `async` work in the process: the poll loop, the paste, and the
+    /// deadline in `ClipboardMonitor.write(_:)` that is meant to rescue the
+    /// paste.
     ///
     /// It takes fewer stuck reads to get there than it looks, and they do not
     /// come from where you would guess. The poll loop awaits each poll before
@@ -112,7 +112,14 @@ struct SystemClipboard: ClipboardSource {
     func string() async -> String? {
         let read = self.read
         return await withCheckedContinuation { continuation in
-            Self.reads.async { continuation.resume(returning: read()) }
+            Self.reads.async {
+                var text = read()
+                // Anything beyond ASCII arrives as UTF-16 inside, and every
+                // comparison and every save would convert it again, on the
+                // main actor. Once, here, is enough.
+                text?.makeContiguousUTF8()
+                continuation.resume(returning: text)
+            }
         }
     }
 
