@@ -1,6 +1,6 @@
 import AppKit
 
-/// ⌘Q in one of Pastry's windows, and Quit in the main menu.
+/// Quit in the main menu, and so ⌘Q.
 ///
 /// With a window open Pastry looks like any other app, and ⌘Q is easily
 /// pressed to get rid of the window. That would stop it remembering what is
@@ -25,7 +25,11 @@ struct QuitQuestion {
         let open = windows().filter { $0.isVisible || $0.isMiniaturized }
         guard !open.isEmpty else { return terminate() }
         switch ask() {
-        case .closeWindows: open.forEach { $0.performClose(nil) }
+        case .closeWindows:
+            // All of them asked first: staying with unsaved changes in one
+            // must not cost the other.
+            guard open.allSatisfy({ $0.delegate?.windowShouldClose?($0) ?? true }) else { return }
+            open.forEach { $0.close() }
         case .quit: terminate()
         case .cancel: break
         }

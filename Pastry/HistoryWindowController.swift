@@ -1,6 +1,18 @@
 import AppKit
 import SwiftUI
 
+/// Answers ⌘W itself. SwiftUI adds File › Close only once a menu has been
+/// opened, and until then the shortcut would do nothing.
+private final class HistoryWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" else { return false }
+        performClose(nil)
+        return true
+    }
+}
+
 /// The window with the history, and the Dock icon that comes and goes with it.
 ///
 /// An `NSWindow` of Pastry's own rather than a SwiftUI `Window` scene, as for
@@ -13,8 +25,6 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     private(set) var window: NSWindow?
     /// Also while it is minimised or hidden: it is still there to go back to.
     var isOpen: Bool { window != nil }
-
-    var onQuit: (() -> Void)?
 
     private let model: HistoryModel
     private let setActivationPolicy: (NSApplication.ActivationPolicy) -> Void
@@ -49,7 +59,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         // view; without this they would stay there.
         content.sceneBridgingOptions = [.toolbars, .title]
 
-        let window = PastryWindow(
+        let window = HistoryWindow(
             contentRect: .zero,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
@@ -65,7 +75,6 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         // Not under tests, which would leave their frame in the settings.
         if !AppEnvironment.isRunningTests { window.setFrameAutosaveName("PastryHistory") }
         window.delegate = self
-        if let onQuit { window.onQuit = onQuit }
         return window
     }
 

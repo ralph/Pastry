@@ -87,7 +87,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.preferences = preferences
         preferencesWindow = PreferencesWindowController(preferences: preferences)
-        preferencesWindow?.onQuit = { [weak self] in self?.quitQuestion.quit() }
         return preferences
     }
 
@@ -163,7 +162,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func connectHistoryWindow() {
-        historyWindow.onQuit = { [weak self] in self?.quitQuestion.quit() }
         historyModel.askAboutDraft = { [weak self] in self?.historyWindow.askAboutDraft() ?? .stay }
         historyModel.onPutOnClipboard = { [weak self] clip in
             self?.choose(clip, into: nil, typing: false)

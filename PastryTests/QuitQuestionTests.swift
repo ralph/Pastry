@@ -2,21 +2,11 @@ import AppKit
 import Testing
 @testable import Pastry
 
-extension NSEvent {
-    static func command(_ key: String, keyCode: UInt16) throws -> NSEvent {
-        try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-            windowNumber: 0, context: nil, characters: key,
-            charactersIgnoringModifiers: key, isARepeat: false, keyCode: keyCode
-        ))
-    }
-}
-
 @Suite("QuitQuestion", .serialized)
 @MainActor
 struct QuitQuestionTests {
     private func makeWindow(visible: Bool = true) -> NSWindow {
-        let window = PastryWindow(
+        let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
             styleMask: [.titled, .closable], backing: .buffered, defer: false
         )
@@ -48,6 +38,21 @@ struct QuitQuestionTests {
         QuitQuestion(windows: { windows }, ask: { answer }, terminate: { quits += 1 }).quit()
         #expect(windows.map(\.isVisible) == [staysOpen, staysOpen])
         #expect(quits == quitCount)
+    }
+
+    @MainActor
+    private final class Refusing: NSObject, NSWindowDelegate {
+        func windowShouldClose(_ sender: NSWindow) -> Bool { false }
+    }
+
+    @Test("closes no window if one of them has to stay")
+    func oneStays() {
+        let windows = [makeWindow(), makeWindow()]
+        defer { windows.forEach { $0.close() } }
+        let refusing = Refusing()
+        windows[1].delegate = refusing
+        QuitQuestion(windows: { windows }, ask: { .closeWindows }, terminate: {}).quit()
+        #expect(windows.map(\.isVisible) == [true, true])
     }
 
     @Test("Return closes the window, ⌘Q once more quits, Escape does neither")
