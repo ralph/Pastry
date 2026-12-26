@@ -22,8 +22,11 @@ needs no fonts and the menu bar needs no cleaning up.
 
 ## 1. A throwaway home
 
-The app reads `~/Library/Application Support/Pastry/history.json`, so the shots
-are taken of a history that is not the user's:
+The app keeps its history in `~/Library/Application Support/Pastry`, so the
+shots are taken of a history that is not the user's. It is a database since
+1.1.0, but the first launch still imports the `history.json` of the versions
+before, and that is what the script writes. First launch only: for another
+history, start from an empty home.
 
 ```bash
 RIG=/tmp/pastry-shots
@@ -135,6 +138,36 @@ measure it against the picture being replaced.
 Then, before committing or uploading, run the PNGs through **ImageOptim** —
 around 12% off these, losslessly. It leaves WebP alone, which `cwebp -q 90`
 has already handled.
+
+## The window, shots 5 and 6
+
+These two need no backdrop. The history window is nearly opaque, so
+`screencapture -l` gets it right, alone and with its shadow, whatever is
+behind it. Its first clipping is the one it opens on, which is what `--first`
+is for: `code` for shot 5, `login` for shot 6.
+
+```bash
+python3 tools/screenshots/compose.py history --language de --first code \
+  --out "$RIG/window/Library/Application Support/Pastry/history.json"
+CFFIXED_USER_HOME="$RIG/window" /Applications/Pastry.app/Contents/MacOS/Pastry \
+  -AppleLanguages '(de)' -AppleLocale de_DE & DEMO=$!
+# Open the window from the menu. For shot 6, press ⌘E and select the password.
+screencapture -x -l "$WINDOW_ID" "$RIG/raw-window.png"
+kill $DEMO
+
+swiftc -O -o "$RIG/headline" tools/screenshots/headline.swift
+python3 tools/screenshots/compose.py panel docs/appstore/screenshots/01-menu.png \
+  --out "$RIG/panel.png" --region 2880x1800 --align center \
+  --head-top 170 --sub-top 325 --renderer "$RIG/headline" \
+  --head "Alles auf einen Blick." --sub "…"
+python3 tools/screenshots/compose.py window "$RIG/raw-window.png" "$RIG/panel.png" \
+  --out docs/appstore/screenshots/de/05-window.png
+```
+
+`$WINDOW_ID` is the window's `kCGWindowNumber`, from `CGWindowListCopyWindowInfo`
+filtered on `$DEMO`'s process id. The window has to be the active one, or its
+three buttons are grey. The words are in `docs/appstore/metadata.md` and
+`metadata-de.md`.
 
 ## The headlines, for a set that has no reference
 

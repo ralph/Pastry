@@ -199,7 +199,7 @@ blocker for submitting.
 ## What a second locale needs beyond text
 
 - **Screenshots are per-localization.** A new localization does not inherit
-  the English ones, so German needs its own four. They do *not* need a German
+  the English ones, so German needs its own six. They do *not* need a German
   system language: `-AppleLanguages '(de)'` on the demo instance is enough,
   because every surface in the shots is drawn by Pastry itself and the menu
   bar strip is replaced anyway. `tools/screenshots/README.md` has the rest.
@@ -216,6 +216,8 @@ has what they are set in; these are the strings.
 | 2 | the bezel mid-walk, 3 of 10 | `⇧⌘V halten. Zurücktippen. Loslassen.` | — |
 | 3 | the menu filtered by a search | `Tippen und finden.` | `Die Suche filtert die Liste beim Tippen. Sie durchsucht den ganzen Eintrag, nicht nur den Teil, den eine Zeile zeigt.` |
 | 4 | Settings, General | `Dein Verlauf, deine Grenzen.` | — |
+| 5 | the window, a piece of code selected | `Alles auf einen Blick.` | `Dein ganzer Verlauf in einem Fenster: jeder Eintrag in voller Länge und die App, aus der er kommt.` |
+| 6 | the window, a password selected in the editor | `Passwort raus. Der Rest bleibt.` | `Bearbeite einen Eintrag, ohne ihn zu verlieren. Steht der alte Text noch in der Zwischenablage, ändert er sich auch dort.` |
 
 "Einträge" rather than "Clips", "Verlauf" rather than "Historie", and the
 bezel is not named in shot 2 — the English headline does not name it either,

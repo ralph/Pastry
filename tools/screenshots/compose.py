@@ -74,6 +74,15 @@ DEMO_CLIPS_DE = [
     ("CGEventPost(kCGHIDEventTap, event)", "Xcode", 310),
 ]
 
+# What the history window's two shots open on, put in front of the ten: the
+# window selects the newest clipping, so whatever is first is what the detail
+# shows. The code fills it for shot 5. Shot 6 takes the password out of this
+# one; it is made up, and `example.com` is nobody's.
+LOGIN = {
+    "en": "Host: db.example.com\nUser: bakery\nPassword: c1nnam0n-r0ll\nDatabase: orders",
+    "de": "Host: db.example.com\nBenutzer: bakery\nPasswort: z1mtschn3cke\nDatenbank: orders",
+}
+
 DEMO_APPS = {
     "Safari": "/Applications/Safari.app",
     "Terminal": "/System/Applications/Utilities/Terminal.app",
@@ -82,6 +91,9 @@ DEMO_APPS = {
     "Mail": "/System/Applications/Mail.app",
     "Notes": "/System/Applications/Notes.app",
 }
+
+# As a German Mac names them, which is the name Pastry stores.
+APP_NAMES_DE = {"Messages": "Nachrichten", "Notes": "Notizen"}
 
 # Foundation counts from 2001-01-01, and a Clip's date is encoded with the
 # default strategy, which is that count as a plain number.
@@ -154,11 +166,16 @@ def gradient_column(reference, out, samples=221):
 
 def read_column(path):
     txt = run(path, "txt:")
+    header, *lines = txt.splitlines()
+    # "# ImageMagick pixel enumeration: 1,1800,0,255,srgb". The scale is 255
+    # or 65535, depending on ImageMagick's version and on what the column
+    # happens to hold; everything after this counts to 65535.
+    scale = 65535 / int(header.split(",")[-2])
     rows = {}
-    for line in txt.splitlines()[1:]:
+    for line in lines:
         m = re.match(r"\s*0,(\d+):\s*\(([\d.]+),([\d.]+),([\d.]+)", line)
         if m:
-            rows[int(m.group(1))] = tuple(float(m.group(i)) for i in (2, 3, 4))
+            rows[int(m.group(1))] = tuple(float(m.group(i)) * scale for i in (2, 3, 4))
     return [rows[y] for y in sorted(rows)]
 
 
@@ -218,9 +235,16 @@ def cmd_history(args):
 
     now = time.time() - REFERENCE_DATE
     source = DEMO_CLIPS_DE if args.language == "de" else DEMO_CLIPS
+    names = APP_NAMES_DE if args.language == "de" else {}
+    if args.first == "code":
+        source = [(PREVIEW_TEXT, "Xcode", 1)] + [c for c in source if c[0] != PREVIEW_TEXT]
+    elif args.first == "login":
+        source = [(LOGIN[args.language], "Notes", 1)] + source
     clips = [{"text": text,
-              "appName": app,
-              "appBundleURL": "file://" + DEMO_APPS[app] + "/",
+              "appName": names.get(app, app),
+              # Resolved, because Safari's place in /Applications is a
+              # symbolic link, and the icon of one has an arrow on it.
+              "appBundleURL": Path(DEMO_APPS[app]).resolve().as_uri() + "/",
               "date": now - minutes * 60}
              for text, app, minutes in source]
     fresh = not out.parent.exists()
@@ -418,6 +442,22 @@ def cmd_compose(args):
     wrote(args.out, FINAL)
 
 
+def cmd_window(args):
+    """A window on a full-size panel, centred, at the capture's own scale.
+
+    The one shot that is not cut from a full-screen capture: `screencapture
+    -l` gets the window alone, with its shadow, and the history window has
+    nothing translucent enough to miss what is behind it.
+    """
+    with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
+        srgb = Path(scratch) / "window-srgb.png"
+        to_srgb(args.raw, srgb)
+        magick(args.panel, srgb, "-gravity", "north", "-geometry", f"+0+{args.top}",
+               "-compose", "over", "-composite",
+               "-alpha", "remove", "-alpha", "off", "-strip", args.out)
+    wrote(args.out, FINAL)
+
+
 def cmd_site(args):
     """The site's crop is the same capture at its own scale, not scaled up.
 
@@ -458,6 +498,9 @@ def main():
                    help="replace a file that is already there")
     p.add_argument("--language", choices=("en", "de"), default="en",
                    help="which set of demo clippings to write")
+    p.add_argument("--first", choices=("code", "login"),
+                   help="what the history window opens on: code for shot 5, "
+                        "login for shot 6")
     p.set_defaults(func=cmd_history)
 
     p = sub.add_parser("backdrop", help="the image to put on the screen")
@@ -496,6 +539,14 @@ def main():
                    help="the crop's x, skipping the search; needed when the "
                         "reference is in another language")
     p.set_defaults(func=cmd_compose)
+
+    p = sub.add_parser("window", help="an App Store screenshot of a window")
+    p.add_argument("raw", help="from `screencapture -l`, shadow included")
+    p.add_argument("panel", help="from `panel --region 2880x1800`")
+    p.add_argument("--out", required=True)
+    p.add_argument("--top", type=int, default=400,
+                   help="where the capture starts, shadow included")
+    p.set_defaults(func=cmd_window)
 
     p = sub.add_parser("site", help="the site's crop")
     p.add_argument("raw")

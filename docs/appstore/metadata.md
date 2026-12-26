@@ -105,8 +105,8 @@ has the feature — push this text with the first version that ships without
 it, not before.
 
 Likewise the window (**See all of it**) and the 1000 clippings: they belong to
-1.1.0, which is not submitted while 1.0.0 is in review. That version also needs
-a screenshot of the window, taken with made-up clippings like the others.
+1.1.0, which is not submitted while 1.0.0 is in review. Screenshots 5 and 6 go
+up with it too.
 
 ```
 Pastry remembers what you copy, so you can paste something from five minutes ago without going to find it again.
@@ -222,8 +222,9 @@ the device, and Pastry has no network code at all.
 
 ## Screenshots
 
-Four, uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
-(`APP_DESKTOP`), each 2880×1800 — one of the four sizes Apple accepts for Mac.
+Six, each 2880×1800 — one of the four sizes Apple accepts for Mac. The first
+four are uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
+(`APP_DESKTOP`). Shots 5 and 6 show the window, so they wait for 1.1.0.
 
 | Order | Shot | Headline |
 | --- | --- | --- |
@@ -231,6 +232,17 @@ Four, uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
 | 2 | the bezel mid-walk, 3 of 10 | Hold ⇧⌘V. Tap back. Let go. |
 | 3 | the menu filtered by a search | Find it by typing. |
 | 4 | Settings, General | Your history, your limits. |
+| 5 | the window, a piece of code selected | See all of it. |
+| 6 | the window, a password selected in the editor | Take the password out. Keep the rest. |
+
+Under the headline, 5 says "Your whole history in a window: every clipping in
+full, and the app it came from." and 6 says "Edit a clipping without losing it.
+If the clipboard still has the old text, that changes too." The login in shot 6
+is made up, and `example.com` is reserved for that.
+
+Shots 1, 3 and 4 are out of date for 1.1.0: the menu has gained **All
+Clippings** and **Open Pastry**, and the limit in Settings can be typed. Retake
+them before that version is submitted.
 
 They are real captures of the shipped app, not mock-ups. Shots 1 and 3 were
 retaken for 0.2.0, which drops the **Merge All** row the 0.1.x menu carried
