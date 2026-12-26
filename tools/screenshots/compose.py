@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from fractions import Fraction
 from pathlib import Path
 
 # Ten clippings that fill the menu without saying anything about anyone. The
@@ -443,15 +444,19 @@ def cmd_compose(args):
 
 
 def cmd_window(args):
-    """A window on a full-size panel, centred, at the capture's own scale.
+    """A window on a full-size panel, centred.
 
-    The one shot that is not cut from a full-screen capture: `screencapture
-    -l` gets the window alone, with its shadow, and the history window has
-    nothing translucent enough to miss what is behind it.
+    The shots that are not cut from a full-screen capture: `screencapture -l`
+    gets the window alone, with its shadow, and neither window has anything
+    translucent enough to miss what is behind it. The history window is shown
+    at the capture's own scale. Settings is small, and takes `--scale 15/14`,
+    the size it has always had in shot 4.
     """
     with tempfile.TemporaryDirectory(prefix="pastry-shots-") as scratch:
         srgb = Path(scratch) / "window-srgb.png"
         to_srgb(args.raw, srgb)
+        if args.scale != 1:
+            magick(srgb, "-filter", "Lanczos", "-resize", f"{args.scale * 100}%", srgb)
         magick(args.panel, srgb, "-gravity", "north", "-geometry", f"+0+{args.top}",
                "-compose", "over", "-composite",
                "-alpha", "remove", "-alpha", "off", "-strip", args.out)
@@ -546,6 +551,8 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--top", type=int, default=400,
                    help="where the capture starts, shadow included")
+    p.add_argument("--scale", type=lambda s: float(Fraction(s)), default=1,
+                   help="how much to enlarge the capture, e.g. 15/14")
     p.set_defaults(func=cmd_window)
 
     p = sub.add_parser("site", help="the site's crop")

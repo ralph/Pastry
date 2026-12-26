@@ -109,6 +109,15 @@ Four things that are easy to get wrong:
 - **The second scissors.** Two instances put two icons in the menu bar. It does
   not matter: the whole strip comes from the reference anyway.
 
+**If the scissors are not in the menu bar**, there is nothing to click. macOS
+hides the icons that do not fit beside the notch, and a second Pastry is the
+first to go: `menu bar 2` is then missing altogether. Shots 1 and 3 for 1.1.0
+were taken from a throwaway copy of the source that opens its own menu, with
+`statusMenu.menu.popUp(positioning: nil, at: NSPoint(x: 822, y: 917), in: nil)`
+in place of both the click and the button's `performClick`. It is the same menu
+in the same place under the bar. Four points higher and it loses its bottom
+margin.
+
 And check the screen is yours again by listing the process, not by re-running
 the pattern you killed with: a pattern that matched nothing kills nothing and
 then reports that nothing is running.
@@ -128,7 +137,9 @@ leave the status item, which is not ours to choose, so the crop is the one that
 makes the rows above the search field land on the reference's. It prints the
 offset it picked and how close the match is; a mean difference of a few units
 out of 255 is the dither and the rescaling, and anything much larger means it
-matched the wrong thing.
+matched the wrong thing. The search takes minutes. When you know where the menu
+was, pass the crop with `--at` instead: the menu's left edge belongs at x = 1570
+in shot 1 and x = 1588 in shot 3, right under the scissors.
 
 `site` cannot do the same, because its crop is the capture at its own scale and
 has no second copy of the menu to line up with. `--at` is the top-left corner
@@ -139,9 +150,9 @@ Then, before committing or uploading, run the PNGs through **ImageOptim** —
 around 12% off these, losslessly. It leaves WebP alone, which `cwebp -q 90`
 has already handled.
 
-## The window, shots 5 and 6
+## The windows, shots 4, 5 and 6
 
-These two need no backdrop. The history window is nearly opaque, so
+These three need no backdrop. The history window is nearly opaque, so
 `screencapture -l` gets it right, alone and with its shadow, whatever is
 behind it. Its first clipping is the one it opens on, which is what `--first`
 is for: `code` for shot 5, `login` for shot 6.
@@ -168,6 +179,12 @@ python3 tools/screenshots/compose.py window "$RIG/raw-window.png" "$RIG/panel.pn
 filtered on `$DEMO`'s process id. The window has to be the active one, or its
 three buttons are grey. The words are in `docs/appstore/metadata.md` and
 `metadata-de.md`.
+
+Shot 4 is Settings, taken the same way, with `--head-top 283 --sub-top 470` for
+the panel and `--scale 15/14 --top 601` for the window. **Launch Pastry at
+login** shows what macOS says about the copy being photographed, and is off for
+one that is not a login item. A user finds it on, so the throwaway copy answers
+yes there rather than being registered on the Mac it is photographed on.
 
 ## The headlines, for a set that has no reference
 

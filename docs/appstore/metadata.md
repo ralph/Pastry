@@ -105,8 +105,8 @@ has the feature — push this text with the first version that ships without
 it, not before.
 
 Likewise the window (**See all of it**) and the 1000 clippings: they belong to
-1.1.0, which is not submitted while 1.0.0 is in review. Screenshots 5 and 6 go
-up with it too.
+1.1.0, which is not submitted while 1.0.0 is in review. The screenshots go up
+with it too.
 
 ```
 Pastry remembers what you copy, so you can paste something from five minutes ago without going to find it again.
@@ -222,9 +222,11 @@ the device, and Pastry has no network code at all.
 
 ## Screenshots
 
-Six, each 2880×1800 — one of the four sizes Apple accepts for Mac. The first
-four are uploaded to screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6`
-(`APP_DESKTOP`). Shots 5 and 6 show the window, so they wait for 1.1.0.
+Six, each 2880×1800 — one of the four sizes Apple accepts for Mac. They go to
+screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6` (`APP_DESKTOP`). The ones
+in [screenshots/](screenshots/) show 1.1.0 and are **not on the record yet**:
+they go up with that version. Shot 2 has not changed, and the English one is
+only on the record, not in the folder.
 
 | Order | Shot | Headline |
 | --- | --- | --- |
@@ -240,16 +242,10 @@ full, and the app it came from." and 6 says "Edit a clipping without losing it.
 If the clipboard still has the old text, that changes too." The login in shot 6
 is made up, and `example.com` is reserved for that.
 
-Shots 1, 3 and 4 are out of date for 1.1.0: the menu has gained **All
-Clippings** and **Open Pastry**, and the limit in Settings can be typed. Retake
-them before that version is submitted.
+Shots 1, 3 and 4 were retaken for 1.1.0: the menu has gained **All Clippings**
+and **Open Pastry**, and the limit in Settings can be typed.
 
-They are real captures of the shipped app, not mock-ups. Shots 1 and 3 were
-retaken for 0.2.0, which drops the **Merge All** row the 0.1.x menu carried
-under Clear All; shots 2 and 4 are unchanged, because neither of them shows the
-menu. The new pair is in [screenshots/](screenshots/) and is **not on the
-record yet** — the version in review still has the 0.1.2 set, and a version
-attached to a submission is not editable, so they go up with the resubmission.
+They are real captures of the app, not mock-ups.
 
 How a reshoot is done is in
 [tools/screenshots/README.md](../../tools/screenshots/README.md), with the
@@ -277,8 +273,8 @@ script that does the arithmetic. What is worth knowing here:
 - **ImageOptim** last, before uploading: about 12% off these, losslessly.
 
 The site's two images are the same captures at their own scale, cropped
-tighter. `site/assets/shot-menu.webp` was retaken along with shot 1 and is
-live; `shot-bezel.webp` is unchanged.
+tighter. `site/assets/shot-menu.webp` still shows the menu of 1.0.0, without the
+rows 1.1.0 adds.
 
 ## TestFlight
 
