@@ -49,6 +49,7 @@ final class Paster {
     private let write: (String) async -> Void
     private let pastesImmediately: () -> Bool
     private let frontmostAppPID: () -> pid_t?
+    private let isWindowOpen: () -> Bool
     private let yieldFocus: (pid_t?) -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
@@ -71,6 +72,9 @@ final class Paster {
         frontmostAppPID: @escaping () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
+        /// Whether Pastry's own window is open, and so stays on screen while
+        /// something is pasted elsewhere.
+        isWindowOpen: @escaping () -> Bool = { false },
         /// Gets the process the clip is meant for, if that is known.
         yieldFocus: @escaping (pid_t?) -> Void = { _ in NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
@@ -81,6 +85,7 @@ final class Paster {
         self.write = write
         self.pastesImmediately = pastesImmediately
         self.frontmostAppPID = frontmostAppPID
+        self.isWindowOpen = isWindowOpen
         self.yieldFocus = yieldFocus
         self.sendPaste = sendPaste
         self.isTrusted = isTrusted
@@ -145,6 +150,11 @@ final class Paster {
         // for Accessibility here would be asking for something unused.
         guard typing, pastesImmediately() else { return .copiedOnly }
 
+        // Chosen with Pastry in front and its window open: there is no other
+        // application the user could have meant.
+        let ours = ProcessInfo.processInfo.processIdentifier
+        if isWindowOpen(), (target ?? ours) == ours { return .copiedOnly }
+
         // Asked here as well as at the end, because the write is the long
         // part and this is the earliest moment the answer is knowable. It
         // also saves hiding Pastry and waiting out the focus settle for a
@@ -176,6 +186,16 @@ final class Paster {
             // Cancelled. Falling through would fire the keystroke early, into
             // whatever happens to have focus now — the opposite of stopping.
             return .cancelled
+        }
+
+        // With the window open, Pastry still being in front is not only the
+        // lag `hasFocusMoved` allows for: ⌘V would go into the search field,
+        // or into the clipping being edited. So wait it out, up to a point.
+        var waits = 0
+        while isWindowOpen(), frontmostAppPID() == ours {
+            guard waits < 5 else { return .focusMoved }
+            waits += 1
+            do { try await Task.sleep(for: delay) } catch { return .cancelled }
         }
 
         // The sleep can finish while the main actor is busy; a cancellation

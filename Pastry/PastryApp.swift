@@ -8,5 +8,11 @@ struct PastryApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            HistoryCommands(
+                model: appDelegate.historyModel,
+                openSettings: { [appDelegate] in appDelegate.showPreferences() }
+            )
+        }
     }
 }

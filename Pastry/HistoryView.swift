@@ -1,0 +1,218 @@
+import SwiftUI
+
+/// The history window's content: the clippings on the left, the selected one
+/// on the right.
+struct HistoryView: View {
+    @Bindable var model: HistoryModel
+    @FocusState private var isSearching: Bool
+
+    var body: some View {
+        NavigationSplitView {
+            ClipList(model: model).navigationSplitViewColumnWidth(min: 220, ideal: 290, max: 480)
+        } detail: {
+            ClipDetail(model: model).navigationSplitViewColumnWidth(min: 340, ideal: 560)
+        }
+        .navigationTitle("Pastry")
+        .searchable(text: $model.query, prompt: Strings.historySearch.text)
+        .searchFocused($isSearching)
+        .onChange(of: model.findRequests) { isSearching = true }
+        .toolbar { toolbar }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if model.draft != nil {
+                Button(Strings.historyCancel.text) { model.cancelEditing() }
+                    .keyboardShortcut(.cancelAction)
+                Button(Strings.historySave.text) { model.save() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canSave)
+            } else {
+                Group {
+                    Button(Strings.historyCopy.text, systemImage: "doc.on.clipboard") { model.putOnClipboard() }
+                        .help(Strings.historyCopy.text)
+                    Button(Strings.historyEdit.text, systemImage: "pencil") { model.edit() }
+                        .help(Strings.historyEdit.text)
+                    Button(Strings.historyDelete.text, systemImage: "trash") { model.delete() }
+                        .help(Strings.historyDelete.text)
+                }
+                .disabled(model.actionableClip == nil)
+            }
+        }
+    }
+}
+
+// Views of their own, so that typing in one does not build the others again.
+
+private struct ClipList: View {
+    let model: HistoryModel
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
+                ForEach(model.clips) { ClipRow(clip: $0) }
+            }
+            .onDeleteCommand { model.delete() }
+            // Putting a clipping on the clipboard moves it up, perhaps out of
+            // sight. The one the user is working with is worth following.
+            .onChange(of: model.clips.first?.id) { _, first in
+                if let first, first == model.selection { proxy.scrollTo(first) }
+            }
+        }
+        .overlay {
+            if model.isHistoryEmpty {
+                ContentUnavailableView(
+                    Strings.historyEmpty.text,
+                    systemImage: "scissors",
+                    description: Text(Strings.historyEmptyHint.text)
+                )
+            } else if model.clips.isEmpty {
+                ContentUnavailableView(Strings.menuEmptyNoMatches.text, systemImage: "magnifyingglass")
+            }
+        }
+    }
+}
+
+private struct ClipDetail: View {
+    let model: HistoryModel
+
+    var body: some View {
+        if let clip = model.shownClip {
+            VStack(spacing: 0) {
+                ClipHeader(clip: clip)
+                Divider()
+                ClipTextView(
+                    text: clip.text,
+                    isEditing: model.draft != nil,
+                    onChange: { model.draftChanged(to: $0) },
+                    onCancel: { model.cancelEditing() }
+                )
+            }
+            .id(clip.id)
+        } else if !model.isHistoryEmpty {
+            Text(Strings.historyNoSelection.text).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct ClipRow: View {
+    let clip: Clip
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(nsImage: AppIcon.image(for: clip.appBundleURL))
+                .resizable()
+                .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                // More than two lines can hold at any width the list has.
+                Text(clip.singleLine(limit: 200)).lineLimit(2)
+                HStack(spacing: 4) {
+                    Text(clip.appName ?? Strings.bezelSourceUnknown.text).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(date).lineLimit(1).layoutPriority(1)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private var date: String {
+        Calendar.current.isDateInToday(clip.date)
+            ? clip.date.formatted(date: .omitted, time: .shortened)
+            : clip.date.formatted(date: .numeric, time: .omitted)
+    }
+}
+
+private struct ClipHeader: View {
+    let clip: Clip
+    @State private var characters: Int?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: AppIcon.image(for: clip.appBundleURL))
+                .resizable()
+                .frame(width: 32, height: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(clip.appName ?? Strings.bezelSourceUnknown.text).font(.headline)
+                HStack(spacing: 4) {
+                    Text(clip.date.formatted(date: .long, time: .shortened))
+                    if let characters {
+                        Text(verbatim: "·")
+                        Text(Strings.historyCharacters.text(count: characters))
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .task(id: clip) { characters = await Self.count(clip.text) }
+    }
+
+    /// Walks the whole text, which for a long one is not for the main actor.
+    @concurrent
+    private static func count(_ text: String) async -> Int { text.count }
+}
+
+/// What the main menu offers while the window is open.
+struct HistoryCommands: Commands {
+    let model: HistoryModel
+    let openSettings: () -> Void
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button(Strings.menuAbout.text) { AboutPanel.show() }
+        }
+        // SwiftUI's own would open the empty scene `PastryApp` has to have.
+        CommandGroup(replacing: .appSettings) {
+            Button(Strings.menuSettings.text, action: openSettings).keyboardShortcut(",")
+        }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            FindCommand(model: model)
+        }
+        CommandMenu(Strings.historyMenu.text) { ClippingMenu(model: model) }
+        // There is no help book, and the menu would only say so.
+        CommandGroup(replacing: .help) {}
+    }
+}
+
+// Views of their own, so that they follow the model.
+
+private struct FindCommand: View {
+    let model: HistoryModel
+
+    var body: some View {
+        Button(Strings.historyFind.text) { model.find() }
+            .keyboardShortcut("f")
+            .disabled(!model.isWindowKey)
+    }
+}
+
+private struct ClippingMenu: View {
+    let model: HistoryModel
+
+    var body: some View {
+        // ⌘C is Edit › Copy, which reaches the window when the list has the
+        // focus; ⌫ is the list's own. Here they would take the keys away from
+        // the text and the search field.
+        Group {
+            Button(Strings.historyCopy.text) { model.putOnClipboard() }
+            Button(Strings.historyEdit.text) { model.edit() }.keyboardShortcut("e")
+        }
+        .disabled(!model.isWindowKey || model.actionableClip == nil)
+        Button(Strings.historySave.text) { model.save() }
+            .keyboardShortcut("s")
+            .disabled(!model.isWindowKey || !model.canSave)
+        Divider()
+        Button(Strings.historyDelete.text) { model.delete() }
+            .disabled(!model.isWindowKey || model.actionableClip == nil)
+    }
+}

@@ -78,7 +78,7 @@ struct StatusMenuTests {
     /// which should not be there fails this instead of shipping. Merge All
     /// was removed from here, and "these four are present" would have gone on
     /// passing with it still in the menu.
-    @Test("offers exactly Clear All, All Clippings, Settings, About and Quit, in that order")
+    @Test("offers exactly Clear All, All Clippings, Open, Settings, About and Quit, in that order")
     func fixedItemsPresent() {
         let (_, menu) = makeMenu(clips: ["a"])
 
@@ -90,6 +90,7 @@ struct StatusMenuTests {
         #expect(titles == [
             Strings.menuClearAll.text,
             Strings.menuAllClippings.text,
+            Strings.menuOpen.text,
             Strings.menuSettings.text,
             Strings.menuAbout.text,
             Strings.menuQuit.text,

@@ -41,6 +41,44 @@ struct PasterTests {
         #expect(recorder.trustRequests == 0)
     }
 
+    // MARK: - With Pastry's window open
+
+    private nonisolated static let ours = ProcessInfo.processInfo.processIdentifier
+
+    @Test("types nothing when Pastry itself was in front", arguments: [ours, nil])
+    func copiesOnlyForPastryItself(target: pid_t?) async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder, isWindowOpen: { true })
+        #expect(await paster.paste("hello", into: target) == .copiedOnly)
+        #expect(recorder.steps == ["write"])
+        #expect(recorder.trustRequests == 0)
+    }
+
+    @Test("pastes into the other application once that is in front")
+    func waitsForTheOtherApplication() async {
+        let recorder = Paster.Recorder()
+        var inFront = [42, Self.ours, Self.ours]
+        let paster = Paster.fixture(
+            recorder: recorder,
+            frontmostAppPID: { inFront.isEmpty ? 42 : inFront.removeFirst() },
+            isWindowOpen: { true }
+        )
+        #expect(await paster.paste("hello", into: 42) == .pasted)
+        #expect(recorder.focusTargets == [42])
+        #expect(inFront.isEmpty)
+    }
+
+    /// ⌘V would end up in the clipping being edited.
+    @Test("types nothing if Pastry stays in front")
+    func doesNotTypeIntoItsOwnWindow() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(
+            recorder: recorder, frontmostAppPID: { Self.ours }, isWindowOpen: { true }
+        )
+        #expect(await paster.paste("hello", into: 42) == .focusMoved)
+        #expect(!recorder.steps.contains("sendPaste"))
+    }
+
     @Test("hands focus to the application the clip is meant for")
     func yieldsFocusToTheTarget() async {
         let recorder = Paster.Recorder()

@@ -51,6 +51,15 @@ final class HistoryModel {
         return store.clips.filter { found.contains($0.id) }
     }
 
+    /// Whether the window is the one being typed into. The main menu is also
+    /// there for the settings window, where its commands must not reach over.
+    var isWindowKey = false
+
+    /// Counts up to ask the view for its search field.
+    private(set) var findRequests = 0
+
+    func find() { findRequests += 1 }
+
     var isHistoryEmpty: Bool { store.clips.isEmpty }
 
     private func search() {
