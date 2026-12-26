@@ -114,7 +114,7 @@ put into SQL text.
 
 `rank` is the order: highest first. A clip moved or added to the top gets the
 highest rank plus one, so that is a one-row write. If the order ever changed
-in another way, `save` renumbers all rows.
+in another way, `save` renumbers as many rows as it takes.
 
 ### 4.3 Deleted text
 
