@@ -95,7 +95,7 @@ out here. The description field accepts them, which is why it still uses them.
 
 ## Description (4000)
 
-2,007 characters. Held as prose with blank lines between paragraphs — the App
+2,308 characters. Held as prose with blank lines between paragraphs — the App
 Store renders the text verbatim, so it must not carry the hard wrapping this
 document uses.
 
@@ -104,16 +104,24 @@ App Store Connect still carries it, because the version on the record still
 has the feature — push this text with the first version that ships without
 it, not before.
 
+Likewise the window (**See all of it**) and the 1000 clippings: they belong to
+1.1.0, which is not submitted while 1.0.0 is in review. That version also needs
+a screenshot of the window, taken with made-up clippings like the others.
+
 ```
 Pastry remembers what you copy, so you can paste something from five minutes ago without going to find it again.
 
-It lives in the menu bar. Nothing else about it is in your way.
+It lives in the menu bar and stays out of your way.
 
 GIVE IT BACK TWO WAYS
 
 Hold ⇧⌘V and tap V to walk back through your history in a panel on screen. Let go of the modifiers and the clipping you stopped on is pasted where you were typing. It is one gesture, and your hands never leave the keyboard.
 
 Or click the scissors in the menu bar for a list of recent clippings with a search field to filter them.
+
+SEE ALL OF IT
+
+Open the window for your whole history: every clipping, the app it came from and when, and its full text. Search by content or by app. Fix a typo, or take a password out of a clipping without losing the rest. Close the window and Pastry is back to being a pair of scissors in the menu bar.
 
 BUILT FOR PEOPLE WHO COPY ALL DAY
 
@@ -123,7 +131,7 @@ BUILT FOR PEOPLE WHO COPY ALL DAY
 - Paste your whole history at once, oldest first, one clipping per line — or export it to a text file.
 - Delete a clipping you did not want kept, without leaving the panel.
 - Choose your own hotkey. It takes effect immediately.
-- Decide how many clippings to keep and how many to show.
+- Keep up to 1000 clippings, and decide how many the menu shows.
 
 QUIET BY DESIGN
 

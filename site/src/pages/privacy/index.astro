@@ -36,6 +36,10 @@ import Base from '../../layouts/Base.astro';
 
     <h2>Deleting your data</h2>
     <p>Clear All in the menu empties the history and removes it from disk immediately.</p>
+    <p>From version 1.1 on, you can also delete single clippings, or edit one to take something out of it. The old
+    text is then overwritten in Pastry's own file, not just marked as deleted. That is as far as Pastry can reach: a
+    backup made earlier, such as Time Machine's, still has the old file, and so may parts of the disk that macOS has
+    already set aside for reuse.</p>
     <p>Dragging the app to the Trash does not. Your history is a file in your own Library folder, not inside the
     app, and it stays there after the app is gone. To remove it, use Clear All before you uninstall — or afterwards,
     delete this folder:</p>
@@ -47,6 +51,6 @@ import Base from '../../layouts/Base.astro';
     <h2>Changes and contact</h2>
     <p>If this ever changes, it changes in public: the policy lives in the <a href="https://github.com/ralph/Pastry">repository</a> with the rest of the source, and its history is the
     commit log. Questions go to <a href="https://github.com/ralph/Pastry/issues">GitHub issues</a>.</p>
-    <p class="fineprint">Last updated 11 November 2026.</p>
+    <p class="fineprint">Last updated 26 December 2026.</p>
   </article>
 </Base>

@@ -103,13 +103,17 @@ description field accepts the symbols, and uses them.
 ```
 Pastry merkt sich, was du kopierst. So fügst du etwas von vor fünf Minuten wieder ein, ohne es noch einmal suchen zu müssen.
 
-Pastry sitzt in der Menüleiste. Sonst steht es dir nirgends im Weg.
+Pastry sitzt in der Menüleiste und steht dir nicht im Weg.
 
 ZWEI WEGE ZURÜCK
 
 Halte ⇧⌘V und tippe V, um in einer Übersicht auf dem Bildschirm durch deinen Verlauf zu blättern. Lass die Sondertasten los, und der Eintrag, bei dem du stehen geblieben bist, wird dort eingefügt, wo du gerade geschrieben hast. Ein Griff, und deine Hände bleiben auf der Tastatur.
 
 Oder klicke auf die Schere in der Menüleiste: eine Liste der letzten Einträge mit einem Suchfeld zum Filtern.
+
+ALLES AUF EINEN BLICK
+
+Öffne das Fenster und sieh deinen ganzen Verlauf: jeden Eintrag, aus welcher App er kommt, von wann er ist und seinen vollständigen Text. Suche nach Inhalt oder App. Verbessere einen Tippfehler, oder nimm ein Passwort heraus, ohne den Rest zu verlieren. Schließt du das Fenster, ist Pastry wieder nur eine Schere in der Menüleiste.
 
 FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 
@@ -119,7 +123,7 @@ FÜR MENSCHEN, DIE DEN GANZEN TAG KOPIEREN
 - Füge deinen ganzen Verlauf auf einmal ein, den ältesten Eintrag zuerst, einen pro Zeile — oder exportiere ihn in eine Textdatei.
 - Lösche einen Eintrag, den du nicht behalten wolltest, ohne die Übersicht zu verlassen.
 - Wähle dein eigenes Tastaturkürzel. Es gilt sofort.
-- Entscheide, wie viele Einträge Pastry behält und wie viele es im Menü zeigt.
+- Behalte bis zu 1000 Einträge, und entscheide, wie viele das Menü zeigt.
 
 LEISE MIT ABSICHT
 
