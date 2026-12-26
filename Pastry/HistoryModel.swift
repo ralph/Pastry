@@ -9,26 +9,15 @@ import Observation
 @MainActor
 @Observable
 final class HistoryModel {
-    /// A clipping being edited.
-    struct Draft: Equatable {
-        /// As it was when editing began.
-        let clip: Clip
-        var text: String
-
-        /// Text with nothing to show cannot be a clipping; see `ClipStore.add`.
-        var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
-        /// Compares the whole text, so not something to ask on every keystroke.
-        var isChanged: Bool { text != clip.text || text.utf8.count != clip.text.utf8.count }
-    }
-
-    enum LeavingDraft { case save, discard, stay }
+    /// An `Int`, to be the tags of an alert's buttons.
+    enum LeavingDraft: Int { case stay, save, discard }
 
     /// Puts a clipping on the clipboard and moves it to the top.
     @ObservationIgnored var onPutOnClipboard: ((Clip) -> Void)?
     /// A clipping's text was changed from the first to the second.
     @ObservationIgnored var onEdited: ((String, String) -> Void)?
-    /// Asks what to do with unsaved changes, and whether saving is on offer.
-    @ObservationIgnored var askAboutDraft: ((_ canSave: Bool) -> LeavingDraft)?
+    /// Asks what to do with unsaved changes.
+    @ObservationIgnored var askAboutDraft: (() -> LeavingDraft)?
 
     private let store: ClipStore
 
@@ -72,7 +61,8 @@ final class HistoryModel {
         }
         searching = Task {
             // Not the results of a search the user has typed past.
-            guard let ids = await search.ids(in: store.clips), !Task.isCancelled else { return }
+            let ids = await search.ids(in: store.clips)
+            guard !Task.isCancelled else { return }
             found = ids
             // The first result, because the neighbours of the clipping that
             // was selected before mean nothing among the results.
@@ -97,12 +87,13 @@ final class HistoryModel {
     /// What the detail shows. A draft stays on screen until it is dealt with,
     /// even when its clipping has left the history or the search results.
     var shownClip: Clip? {
-        if let draft { return draft.clip }
-        return clips.first { $0.id == selection }
+        if let editedClip { return editedClip }
+        guard let selection, found?.contains(selection) ?? true else { return nil }
+        return store.clips.first { $0.id == selection }
     }
 
     /// The selected clipping, for as long as something can be done with it.
-    var actionableClip: Clip? { draft == nil ? shownClip : nil }
+    var actionableClip: Clip? { isEditing ? nil : shownClip }
 
     /// Selects a clipping, after dealing with a draft.
     ///
@@ -111,16 +102,16 @@ final class HistoryModel {
     /// take it back for a selection that never changed.
     func select(_ id: Clip.ID?) {
         selection = id
-        guard let draft, id != draft.clip.id else { return }
+        guard let editedClip, id != editedClip.id else { return }
         // Not from inside the click: the question is a modal alert.
-        leaving = Task { if !finishEditing() { selection = draft.clip.id } }
+        leaving = Task { if !finishEditing() { selection = editedClip.id } }
     }
     /// Readable so that a test can wait for it.
     @ObservationIgnored private(set) var leaving: Task<Void, Never>?
 
     /// For the window being opened.
     func selectNewest() {
-        guard draft == nil else { return }
+        guard !isEditing else { return }
         query = ""
         selection = store.clips.first?.id
         order = clips.map(\.id)
@@ -130,7 +121,7 @@ final class HistoryModel {
     /// above if there is none.
     private func keepSelectionInList() {
         // The list may move on under a draft, but not take it away.
-        guard draft == nil else { return }
+        guard !isEditing else { return }
         let listed = clips.map(\.id)
         defer { order = listed }
 
@@ -157,31 +148,47 @@ final class HistoryModel {
 
     // MARK: - Editing
 
-    private(set) var draft: Draft?
+    /// The clipping being edited, as it was when editing began.
+    private var editedClip: Clip?
+    /// Its text as it is now. Not observed, and `canSave` set only when it
+    /// changes, so that typing does not build the window again.
+    @ObservationIgnored private var draftText = ""
+    private(set) var canSave = false
 
-    var canSave: Bool { draft.map { !$0.isBlank } ?? false }
+    var isEditing: Bool { editedClip != nil }
+    var draft: String? { isEditing ? draftText : nil }
 
     func edit() {
         guard let clip = actionableClip else { return }
-        draft = Draft(clip: clip, text: clip.text)
+        editedClip = clip
+        draftChanged(to: clip.text)
     }
 
     func draftChanged(to text: String) {
-        draft?.text = text
+        guard isEditing else { return }
+        draftText = text
+        let canSave = !Clip.isBlank(text)
+        if canSave != self.canSave { self.canSave = canSave }
     }
 
     func save() {
-        guard let draft, canSave else { return }
-        self.draft = nil
-        if draft.isChanged {
-            store.replaceText(of: draft.clip, with: draft.text)
-            onEdited?(draft.clip.text, draft.text)
-        }
-        keepSelectionInList()
+        guard let editedClip, canSave else { return }
+        // Text from a text view is not stored as UTF-8, which makes every
+        // comparison walk all of it, and the history compares often.
+        draftText.makeContiguousUTF8()
+        let text = draftText
+        let isChanged = !text.hasSameBytes(as: editedClip.text)
+        // Before editing ends, which looks for the clipping in the list: it
+        // may have left the history, and this is what brings it back.
+        if isChanged { store.replaceText(of: editedClip, with: text) }
+        cancelEditing()
+        if isChanged { onEdited?(editedClip.text, text) }
     }
 
     func cancelEditing() {
-        draft = nil
+        editedClip = nil
+        draftText = ""
+        canSave = false
         keepSelectionInList()
     }
 
@@ -190,12 +197,12 @@ final class HistoryModel {
     ///
     /// - Returns: false if the user would rather stay.
     func finishEditing() -> Bool {
-        guard let draft else { return true }
-        guard draft.isChanged else {
+        guard let editedClip else { return true }
+        guard !draftText.hasSameBytes(as: editedClip.text) else {
             cancelEditing()
             return true
         }
-        switch askAboutDraft?(canSave) ?? .stay {
+        switch askAboutDraft?() ?? .stay {
         case .save: save()
         case .discard: cancelEditing()
         case .stay: return false

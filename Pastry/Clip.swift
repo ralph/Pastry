@@ -60,6 +60,10 @@ struct Clip: Equatable, Identifiable, Sendable {
         return String(head) + "…"
     }
 
+    /// Whether a text has nothing to show, and so cannot be a clipping: it
+    /// would occupy a history slot and draw an empty menu row.
+    static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
+
     /// A single-line, length-capped rendering for menu rows.
     var displayText: String { singleLine(limit: Self.displayLength) }
 
@@ -88,9 +92,9 @@ struct Clip: Equatable, Identifiable, Sendable {
             collapsed.append(character)
             // Counted on the string itself, never on an append tally: a
             // combining mark can join the character before it, so appends and
-            // grapheme clusters are not one to one. The string is capped just
-            // past the limit, so this stays cheap.
-            if collapsed.count > limit { break }
+            // grapheme clusters are not one to one. Counting walks the string,
+            // so only once it has the bytes for that many characters.
+            if collapsed.utf8.count > limit, collapsed.count > limit { break }
         }
 
         guard collapsed.count > limit else { return collapsed }
@@ -98,7 +102,7 @@ struct Clip: Equatable, Identifiable, Sendable {
     }
 }
 
-private extension String {
+extension String {
     func hasSameBytes(as other: String) -> Bool {
         let result = utf8.withContiguousStorageIfAvailable { mine in
             other.utf8.withContiguousStorageIfAvailable { theirs in

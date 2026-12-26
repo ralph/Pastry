@@ -13,7 +13,7 @@ struct PasterTests {
         let outcome = await paster.paste("hello")
 
         #expect(outcome == .pasted)
-        #expect(recorder.steps == ["write", "yieldFocus", "sendPaste"])
+        #expect(recorder.steps == ["write", "hide", "sendPaste"])
         #expect(recorder.written == ["hello"])
     }
 
@@ -64,7 +64,7 @@ struct PasterTests {
             isWindowOpen: { true }
         )
         #expect(await paster.paste("hello", into: 42) == .pasted)
-        #expect(recorder.focusTargets == [42])
+        #expect(recorder.steps == ["write", "activate 42", "sendPaste"], "without hiding the window")
         #expect(inFront.isEmpty)
     }
 
@@ -77,13 +77,6 @@ struct PasterTests {
         )
         #expect(await paster.paste("hello", into: 42) == .focusMoved)
         #expect(!recorder.steps.contains("sendPaste"))
-    }
-
-    @Test("hands focus to the application the clip is meant for")
-    func yieldsFocusToTheTarget() async {
-        let recorder = Paster.Recorder()
-        await Paster.fixture(recorder: recorder).paste("hello", into: 42)
-        #expect(recorder.focusTargets == [42])
     }
 
     /// Off, nothing is going to be typed — so Pastry has no business hiding
@@ -100,7 +93,7 @@ struct PasterTests {
 
         #expect(await paster.paste("hello") == .copiedOnly)
         #expect(recorder.trustRequests == 0)
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
         #expect(recorder.steps == ["write"])
     }
 
@@ -146,7 +139,7 @@ struct PasterTests {
         let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
         await paster.paste("hello")
         #expect(!recorder.steps.contains("sendPaste"))
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
     }
 
     @Test("asks for permission when it is missing")
@@ -196,11 +189,11 @@ struct PasterTests {
         // first paste to announce that it holds the guard, bounded so a
         // regression fails rather than hangs.
         var spins = 0
-        while !recorder.steps.contains("yieldFocus"), spins < 10_000 {
+        while !recorder.steps.contains("hide"), spins < 10_000 {
             await Task.yield()
             spins += 1
         }
-        #expect(recorder.steps.contains("yieldFocus"), "the first paste never reached its wait")
+        #expect(recorder.steps.contains("hide"), "the first paste never reached its wait")
 
         let second = await paster.paste("B")
         let firstOutcome = await first
@@ -272,7 +265,7 @@ struct PasterTests {
         // Nor was focus yielded and the settle waited out for a keystroke
         // that was never going to be sent: the question is asked as soon as
         // the write is done.
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
         // The clip still reached the pasteboard, so ⌘V by hand works.
         #expect(recorder.written == ["hello"])
     }

@@ -8,9 +8,11 @@ import SwiftUI
 /// exists, and Pastry starts without one.
 @MainActor
 final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValidation {
+    /// Only while it is open. Kept any longer, it would go on following the
+    /// history, and hold the text it shows.
     private(set) var window: NSWindow?
     /// Also while it is minimised or hidden: it is still there to go back to.
-    private(set) var isOpen = false
+    var isOpen: Bool { window != nil }
 
     private let model: HistoryModel
     private let setActivationPolicy: (NSApplication.ActivationPolicy) -> Void
@@ -27,11 +29,8 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     }
 
     func show() {
-        let window = self.window ?? makeWindow()
-        self.window = window
-
         if !isOpen {
-            isOpen = true
+            window = makeWindow()
             model.selectNewest()
             // Before the window, or it opens without a menu bar.
             setActivationPolicy(.regular)
@@ -39,7 +38,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         // Ignoring other apps, because Pastry is still an agent app when it
         // is asked for this; see `PreferencesWindowController.show()`.
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     private func makeWindow() -> NSWindow {
@@ -59,7 +58,6 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
         window.isRestorable = false
-        // It is opened again from the menu, with everything still in place.
         window.isReleasedWhenClosed = false
         window.center()
         // Not under tests, which would leave their frame in the settings.
@@ -79,7 +77,10 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     }
 
     func windowWillClose(_ notification: Notification) {
-        isOpen = false
+        window = nil
+        model.isWindowKey = false
+        // Or every copy from now on would be searched for nothing.
+        model.query = ""
         setActivationPolicy(.accessory)
     }
 
@@ -98,7 +99,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
 
     // MARK: - Unsaved changes
 
-    func askAboutDraft(canSave: Bool) -> HistoryModel.LeavingDraft {
+    func askAboutDraft() -> HistoryModel.LeavingDraft {
         // Quitting from the menu bar can bring this up behind other windows.
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -106,17 +107,14 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         let alert = NSAlert()
         alert.messageText = Strings.historyUnsavedTitle.text
         alert.informativeText = Strings.historyUnsavedMessage.text
-        var answers: [HistoryModel.LeavingDraft] = []
-        if canSave {
-            alert.addButton(withTitle: Strings.historySave.text)
-            answers.append(.save)
+        func addButton(_ title: Strings, _ answer: HistoryModel.LeavingDraft) -> NSButton {
+            let button = alert.addButton(withTitle: title.text)
+            button.tag = answer.rawValue
+            return button
         }
-        alert.addButton(withTitle: Strings.historyDiscard.text).hasDestructiveAction = true
-        answers.append(.discard)
-        alert.addButton(withTitle: Strings.historyCancel.text).keyEquivalent = "\u{1b}"
-        answers.append(.stay)
-
-        let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-        return answers.indices.contains(index) ? answers[index] : .stay
+        if model.canSave { _ = addButton(.historySave, .save) }
+        addButton(.historyDiscard, .discard).hasDestructiveAction = true
+        addButton(.historyCancel, .stay).keyEquivalent = "\u{1b}"
+        return HistoryModel.LeavingDraft(rawValue: alert.runModal().rawValue) ?? .stay
     }
 }

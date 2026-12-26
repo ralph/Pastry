@@ -66,10 +66,9 @@ final class ClipStore {
     /// being duplicated, carrying the newer app and timestamp with it. It
     /// stays the same clip, so whoever is showing it does not lose it.
     ///
-    /// Clips whose display text is empty — blank or whitespace only — are
-    /// rejected: they would occupy a history slot and draw an empty menu row.
+    /// Blank text is refused; see `Clip.isBlank(_:)`.
     func add(_ clip: Clip) {
-        guard !clip.displayText.isEmpty else { return }
+        guard !Clip.isBlank(clip.text) else { return }
         let existing = clips.firstIndex { $0.text == clip.text }.map { clips.remove(at: $0) }
         clips.insert(
             Clip(id: existing?.id ?? clip.id, text: clip.text, source: clip.source, date: clip.date),
@@ -93,7 +92,7 @@ final class ClipStore {
         let edited = Clip(
             id: clip.id, text: text, source: (current ?? clip).source, date: (current ?? clip).date
         )
-        guard !edited.displayText.isEmpty, edited != current else { return }
+        guard !Clip.isBlank(text), edited != current else { return }
 
         clips.removeAll { $0.text == text && $0.id != clip.id }
         guard let index = firstIndex(of: clip) else { return add(edited) }

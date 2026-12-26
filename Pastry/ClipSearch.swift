@@ -23,14 +23,14 @@ struct ClipSearch: Sendable {
     /// Off the caller's actor: a thousand clippings, some of them megabytes
     /// long, take longer than a keystroke should.
     ///
-    /// - Returns: nil when the task was cancelled on the way.
+    /// - Returns: only a part of them if the task was cancelled on the way.
     @concurrent
-    func ids(in clips: [Clip]) async -> Set<Clip.ID>? {
+    func ids(in clips: [Clip]) async -> Set<Clip.ID> {
         var found: Set<Clip.ID> = []
         for clip in clips {
-            if Task.isCancelled { return nil }
+            if Task.isCancelled { break }
             if matches(clip) { found.insert(clip.id) }
         }
-        return Task.isCancelled ? nil : found
+        return found
     }
 }

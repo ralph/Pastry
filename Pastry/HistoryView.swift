@@ -22,7 +22,7 @@ struct HistoryView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.draft != nil {
+            if model.isEditing {
                 Button(Strings.historyCancel.text) { model.cancelEditing() }
                     .keyboardShortcut(.cancelAction)
                 Button(Strings.historySave.text) { model.save() }
@@ -49,14 +49,15 @@ private struct ClipList: View {
     let model: HistoryModel
 
     var body: some View {
+        let clips = model.clips
         ScrollViewReader { proxy in
             List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-                ForEach(model.clips) { ClipRow(clip: $0) }
+                ForEach(clips) { ClipRow(clip: $0) }
             }
             .onDeleteCommand { model.delete() }
             // Putting a clipping on the clipboard moves it up, perhaps out of
             // sight. The one the user is working with is worth following.
-            .onChange(of: model.clips.first?.id) { _, first in
+            .onChange(of: clips.first?.id) { _, first in
                 if let first, first == model.selection { proxy.scrollTo(first) }
             }
         }
@@ -67,7 +68,7 @@ private struct ClipList: View {
                     systemImage: "scissors",
                     description: Text(Strings.historyEmptyHint.text)
                 )
-            } else if model.clips.isEmpty {
+            } else if clips.isEmpty {
                 ContentUnavailableView(Strings.menuEmptyNoMatches.text, systemImage: "magnifyingglass")
             }
         }
@@ -84,7 +85,7 @@ private struct ClipDetail: View {
                 Divider()
                 ClipTextView(
                     text: clip.text,
-                    isEditing: model.draft != nil,
+                    isEditing: model.isEditing,
                     onChange: { model.draftChanged(to: $0) },
                     onCancel: { model.cancelEditing() }
                 )
@@ -96,15 +97,24 @@ private struct ClipDetail: View {
     }
 }
 
+private struct SourceIcon: View {
+    let clip: Clip
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: AppIcon.image(for: clip.appBundleURL))
+            .resizable()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct ClipRow: View {
     let clip: Clip
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(nsImage: AppIcon.image(for: clip.appBundleURL))
-                .resizable()
-                .frame(width: 22, height: 22)
-                .accessibilityHidden(true)
+            SourceIcon(clip: clip, size: 22)
             VStack(alignment: .leading, spacing: 2) {
                 // More than two lines can hold at any width the list has.
                 Text(clip.singleLine(limit: 200)).lineLimit(2)
@@ -133,10 +143,7 @@ private struct ClipHeader: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: AppIcon.image(for: clip.appBundleURL))
-                .resizable()
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
+            SourceIcon(clip: clip, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(clip.appName ?? Strings.bezelSourceUnknown.text).font(.headline)
                 HStack(spacing: 4) {
@@ -203,16 +210,18 @@ private struct ClippingMenu: View {
         // ⌘C is Edit › Copy, which reaches the window when the list has the
         // focus; ⌫ is the list's own. Here they would take the keys away from
         // the text and the search field.
+        let hasClip = model.actionableClip != nil
         Group {
-            Button(Strings.historyCopy.text) { model.putOnClipboard() }
-            Button(Strings.historyEdit.text) { model.edit() }.keyboardShortcut("e")
+            Button(Strings.historyCopy.text) { model.putOnClipboard() }.disabled(!hasClip)
+            Button(Strings.historyEdit.text) { model.edit() }
+                .keyboardShortcut("e")
+                .disabled(!hasClip)
+            Button(Strings.historySave.text) { model.save() }
+                .keyboardShortcut("s")
+                .disabled(!model.canSave)
+            Divider()
+            Button(Strings.historyDelete.text) { model.delete() }.disabled(!hasClip)
         }
-        .disabled(!model.isWindowKey || model.actionableClip == nil)
-        Button(Strings.historySave.text) { model.save() }
-            .keyboardShortcut("s")
-            .disabled(!model.isWindowKey || !model.canSave)
-        Divider()
-        Button(Strings.historyDelete.text) { model.delete() }
-            .disabled(!model.isWindowKey || model.actionableClip == nil)
+        .disabled(!model.isWindowKey)
     }
 }

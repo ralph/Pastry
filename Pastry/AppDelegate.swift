@@ -15,8 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = ClipStore()
     let historyModel: HistoryModel
     private let historyWindow: HistoryWindowController
-    /// Replacing an edited text on the clipboard, which quitting waits for.
-    private var clipboardUpdate: Task<Void, Never>?
+    private var clipboardCorrection: ClipboardCorrection?
     private let history = HistoryDatabase()
     /// Nothing reads this; it is here to own the monitor. The poll task holds
     /// it weakly and gives up the loop the moment it is gone, so a strong
@@ -156,37 +155,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func connectHistoryWindow() {
-        historyModel.askAboutDraft = { [weak self] canSave in
-            self?.historyWindow.askAboutDraft(canSave: canSave) ?? .stay
-        }
+        historyModel.askAboutDraft = { [weak self] in self?.historyWindow.askAboutDraft() ?? .stay }
         historyModel.onPutOnClipboard = { [weak self] clip in
             self?.choose(clip, into: nil, typing: false)
         }
         historyModel.onEdited = { [weak self] old, new in
-            guard let self, let monitor, let paster else { return }
-            clipboardUpdate = Task {
-                // The clipping that is about to be typed stays what it is.
-                while paster.isPasting { try? await Task.sleep(for: .milliseconds(50)) }
-                await monitor.replace(old, with: new)
-            }
+            self?.clipboardCorrection?.replace(old, with: new)
         }
     }
 
-    /// How long quitting waits for the clipboard; past the time the monitor
-    /// gives a read that never comes back.
-    private static let clipboardUpdateLimit: Duration = .seconds(4)
+    /// How long quitting waits for the clipboard, which can be waiting for
+    /// another application that does not answer.
+    private static let clipboardCorrectionLimit: Duration = .seconds(4)
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard historyModel.finishEditing() else { return .terminateCancel }
-        guard let clipboardUpdate else { return .terminateNow }
+        guard let correction = clipboardCorrection?.latest else { return .terminateNow }
 
         // Usually done long ago. If not, the text that was edited out would
         // stay on the clipboard for good.
-        let (finished, report) = AsyncStream<Void>.makeStream()
-        Task { await clipboardUpdate.value; report.yield() }
-        Task { try? await Task.sleep(for: Self.clipboardUpdateLimit); report.yield() }
         Task {
-            for await _ in finished { break }
+            await wait(for: correction, atMost: Self.clipboardCorrectionLimit)
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -208,28 +197,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
-        paster = Paster(
+        let paster = Paster(
             write: { text in await monitor.write(text) },
             // Weak, because the delegate owns the preferences and the paster
             // alike; defaulting to true means a paste never silently stops
             // working if the preferences have gone away.
             pastesImmediately: { [weak self] in self?.preferences?.pastesImmediately ?? true },
-            isWindowOpen: { [weak self] in self?.historyWindow.isOpen ?? false },
-            yieldFocus: { [weak self] target in self?.yieldFocus(to: target) }
+            isWindowOpen: { [weak self] in self?.historyWindow.isOpen ?? false }
         )
-    }
-
-    /// Gives the keyboard back before a paste.
-    ///
-    /// By hiding Pastry, unless its window is open: that would vanish with
-    /// every paste. Then the application is brought to the front instead.
-    private func yieldFocus(to target: pid_t?) {
-        guard historyWindow.isOpen else {
-            NSApp.hide(nil)
-            return
-        }
-        guard let target else { return }
-        NSRunningApplication(processIdentifier: target)?.activate()
+        self.paster = paster
+        clipboardCorrection = ClipboardCorrection(paster: paster, monitor: monitor)
     }
 
     /// How long to let activation settle before putting the menu back up.

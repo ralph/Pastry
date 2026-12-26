@@ -20,15 +20,6 @@ struct HistoryWindowControllerTests {
         }
 
         var textView: NSTextView? { controller.window?.contentView?.firstView(NSTextView.self) }
-
-        /// Waits for SwiftUI to have caught up.
-        func until(_ condition: () -> Bool) async -> Bool {
-            for _ in 0..<100 {
-                if condition() { return true }
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-            return false
-        }
     }
 
     @Test("the Dock icon comes with the window and goes with it")
@@ -46,22 +37,34 @@ struct HistoryWindowControllerTests {
         #expect(fixture.policies == [.regular, .accessory])
 
         fixture.controller.show()
-        #expect(fixture.controller.window === first)
+        #expect(fixture.controller.window != nil)
         #expect(fixture.policies == [.regular, .accessory, .regular])
-        first?.close()
+        fixture.controller.window?.close()
+    }
+
+    @Test("a closed window is gone, and so is its search")
+    func closedWindowIsReleased() async {
+        let fixture = Fixture()
+        weak var window: NSWindow?
+        fixture.controller.show()
+        window = fixture.controller.window
+        fixture.model.query = "two"
+        fixture.controller.window?.close()
+        #expect(fixture.model.query.isEmpty)
+        #expect(await until { window == nil })
     }
 
     @Test("asks about unsaved changes before closing")
     func closingAsks() {
         let fixture = Fixture()
-        fixture.model.askAboutDraft = { _ in .stay }
+        fixture.model.askAboutDraft = { .stay }
         fixture.controller.show()
         fixture.model.edit()
         fixture.model.draftChanged(to: "changed")
         fixture.controller.window?.performClose(nil)
         #expect(fixture.controller.isOpen)
 
-        fixture.model.askAboutDraft = { _ in .save }
+        fixture.model.askAboutDraft = { .save }
         fixture.controller.window?.performClose(nil)
         #expect(!fixture.controller.isOpen)
         #expect(fixture.store.clips.first?.text == "changed")
@@ -86,29 +89,21 @@ struct HistoryWindowControllerTests {
     func editsInTheTextView() async throws {
         let fixture = Fixture()
         fixture.controller.show()
-        #expect(await fixture.until { fixture.textView?.string == "one" })
+        #expect(await until { fixture.textView?.string == "one" })
         #expect(fixture.textView?.isEditable == false)
 
         fixture.model.edit()
-        #expect(await fixture.until { fixture.textView?.isEditable == true })
+        #expect(await until { fixture.textView?.isEditable == true })
         let textView = try #require(fixture.textView)
         textView.insertText("\"x\" -- ", replacementRange: NSRange(location: 0, length: 0))
-        #expect(fixture.model.draft?.text == "\"x\" -- one", "typed as it is, without substitutions")
+        #expect(fixture.model.draft == "\"x\" -- one", "typed as it is, without substitutions")
 
         textView.cancelOperation(nil)
         #expect(fixture.model.draft == nil)
-        #expect(await fixture.until { fixture.textView?.string == "one" && fixture.textView?.isEditable == false })
+        #expect(await until { fixture.textView?.string == "one" && fixture.textView?.isEditable == false })
 
         fixture.model.select(fixture.store.clips[1].id)
-        #expect(await fixture.until { fixture.textView?.string == "two" })
+        #expect(await until { fixture.textView?.string == "two" })
         fixture.controller.window?.close()
-    }
-}
-
-private extension NSView {
-    func firstView<T: NSView>(_ type: T.Type) -> T? {
-        if let self = self as? T { return self }
-        for view in subviews { if let found = view.firstView(type) { return found } }
-        return nil
     }
 }

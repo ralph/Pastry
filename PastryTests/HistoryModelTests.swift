@@ -9,7 +9,7 @@ struct HistoryModelTests {
     private let model: HistoryModel
 
     /// Newest first, as the window lists them.
-    private init(clips: [Clip] = ["a", "b", "c", "d"].map { Clip.fixture($0) }) {
+    private init(clips: [Clip]) {
         model = HistoryModel(store: store)
         store.load(clips)
         store.onChange = { [model] in model.historyChanged() }
@@ -161,7 +161,7 @@ struct HistoryModelTests {
         model.onEdited = { edited.append([$0, $1]) }
         select("b")
         model.edit()
-        #expect(model.draft?.text == "b")
+        #expect(model.draft == "b")
         model.draftChanged(to: "b without the password")
         model.save()
 
@@ -215,7 +215,7 @@ struct HistoryModelTests {
 
     @Test("leaving an unchanged draft asks nothing")
     func leavesQuietly() {
-        model.askAboutDraft = { _ in Issue.record("asked"); return .stay }
+        model.askAboutDraft = { Issue.record("asked"); return .stay }
         model.edit()
         #expect(model.finishEditing())
         #expect(model.draft == nil)
@@ -229,7 +229,7 @@ struct HistoryModelTests {
     ])
     func asksBeforeLeaving(answer: HistoryModel.LeavingDraft, shown: String, listed: [String]) async {
         var offers: [Bool] = []
-        model.askAboutDraft = { offers.append($0); return answer }
+        model.askAboutDraft = { [model] in offers.append(model.canSave); return answer }
         model.edit()
         model.draftChanged(to: "changed")
         select("b")
@@ -245,7 +245,7 @@ struct HistoryModelTests {
     @Test("a blank draft can only be discarded or gone back to")
     func offersNoSavingOfBlank() {
         var offers: [Bool] = []
-        model.askAboutDraft = { offers.append($0); return .discard }
+        model.askAboutDraft = { [model] in offers.append(model.canSave); return .discard }
         model.edit()
         model.draftChanged(to: "")
         #expect(model.finishEditing())

@@ -11,7 +11,6 @@ extension Paster {
         var steps: [String] = []
         var written: [String] = []
         var trustRequests = 0
-        var focusTargets: [pid_t?] = []
         /// What the write closure should run while it is inside the write.
         /// Settable after the paster is built, which is how a hook that needs
         /// the paster itself gets hold of it.
@@ -52,10 +51,8 @@ extension Paster {
             pastesImmediately: pastesImmediately,
             frontmostAppPID: frontmostAppPID,
             isWindowOpen: isWindowOpen,
-            yieldFocus: { target in
-                recorder.steps.append("yieldFocus")
-                recorder.focusTargets.append(target)
-            },
+            hide: { recorder.steps.append("hide") },
+            activate: { recorder.steps.append("activate \($0)") },
             sendPaste: {
                 recorder.steps.append("sendPaste")
                 return keystrokeSucceeds

@@ -195,12 +195,15 @@ final class ClipboardMonitor {
     /// moved the change count on by then.
     func write(_ text: String) async {
         await catchUp()
-        put(text)
+        settle(source.write(text), text: text)
     }
 
-    private func put(_ text: String) {
-        lastChangeCount = source.write(text)
+    /// Done with a change. In one place, because a count without its text
+    /// would have `replace(_:with:)` write over something newer.
+    private func settle(_ changeCount: Int, text: String?) {
+        lastChangeCount = changeCount
         lastContents = .text(text)
+        retryingChangeCount = nil
     }
 
     /// Replaces `old` on the pasteboard, if that is what it holds.
@@ -210,8 +213,8 @@ final class ClipboardMonitor {
     /// pasteboard is something the user copied since, and stays.
     ///
     /// Almost always answered from memory. Only what was copied before launch
-    /// has to be read, and that read can take as long as it likes: unlike a
-    /// paste, nothing waits for this.
+    /// has to be read, and that read can take as long as it likes: a paste
+    /// does not wait for this, and quitting does so only for a while.
     func replace(_ old: String, with new: String) async {
         await catchUp()
 
@@ -227,7 +230,7 @@ final class ClipboardMonitor {
         }
 
         guard case .text(old) = lastContents else { return }
-        put(new)
+        settle(source.write(new), text: new)
     }
 
     /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
@@ -241,17 +244,6 @@ final class ClipboardMonitor {
     /// the case that does read, where it is a fraction of a wait that already
     /// involves one.
     ///
-    /// A stream rather than a continuation: both arms can finish, and
-    /// resuming a continuation twice is a crash, while a second yield to a
-    /// stream nobody is reading is dropped. It leans on `makeStream`'s
-    /// default unbounded buffering, because both arms can yield before the
-    /// loop starts iterating and only unbounded buffering promises the first
-    /// yield survives. A `bufferingPolicy` that dropped it would hang the
-    /// write for ever — this bug, reintroduced by a tidy-up.
-    ///
-    /// Not a task group either: a group awaits its children on the way out,
-    /// and the read is exactly the child that will not come back.
-    ///
     /// Cancelling the task that called this ends the wait early, an
     /// `AsyncStream` terminating on consumer cancellation, and the write
     /// would then go ahead with no catch-up at all. Nothing cancels it today
@@ -261,12 +253,6 @@ final class ClipboardMonitor {
     private func catchUp() async {
         guard source.changeCount != lastChangeCount else { return }
 
-        // Copied out so the timer does not capture self. It inherits the main
-        // actor regardless, which makes the limit "that long, plus however
-        // long the actor stays busy" rather than a hard bound — checked with
-        // MainActor.assertIsolated, not assumed.
-        let limit = catchUpLimit
-        let (finished, report) = AsyncStream<Void>.makeStream()
         let polls = Task { @MainActor [weak self] in
             await self?.poll()
             // Abandoned, so the second poll is not wanted: the write has
@@ -278,19 +264,10 @@ final class ClipboardMonitor {
             // task going on to do more.
             guard !Task.isCancelled else { return }
             await self?.poll()
-            report.yield()
         }
-        let timer = Task {
-            try? await Task.sleep(for: limit)
-            report.yield()
-        }
-        for await _ in finished { break }
-        // Both arms cancelled rather than left to finish: otherwise every
-        // paste leaves a task sleeping out the rest of the limit behind it,
-        // and an abandoned catch-up goes on polling after the write.
+        await wait(for: polls, atMost: catchUpLimit)
+        // Or an abandoned catch-up goes on polling after the write.
         polls.cancel()
-        timer.cancel()
-        report.finish()
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.
@@ -304,9 +281,7 @@ final class ClipboardMonitor {
         guard changeCount != seenBeforeReading else { return }
 
         if source.hasType(Self.concealedType) {
-            lastChangeCount = changeCount
-            lastContents = .text(nil)
-            retryingChangeCount = nil
+            settle(changeCount, text: nil)
             return
         }
 
@@ -339,18 +314,14 @@ final class ClipboardMonitor {
             // genuinely holds no text is not re-read on every poll for as
             // long as it sits on the pasteboard.
             if retryingChangeCount == changeCount {
-                lastChangeCount = changeCount
-                lastContents = .text(nil)
-                retryingChangeCount = nil
+                settle(changeCount, text: nil)
             } else {
                 retryingChangeCount = changeCount
             }
             return
         }
 
-        lastChangeCount = changeCount
-        lastContents = .text(text)
-        retryingChangeCount = nil
+        settle(changeCount, text: text)
         guard !text.isEmpty else { return }
 
         onCapture(Clip(text: text, source: frontmostApp(), date: now()))
