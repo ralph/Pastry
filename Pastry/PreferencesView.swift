@@ -70,45 +70,73 @@ struct GeneralSettingsView: View {
 
 /// How many clippings to keep: a field beside the stepper, because the range
 /// is too long to click through.
-///
-/// What is being typed stays in the field until Return is pressed or the
-/// field is left, and it stays text: a `TextField` with a format hands over
-/// every keystroke that makes a number, and keeps the last one when the field
-/// is emptied. Lowering this count deletes clippings, and typing 100 passes
-/// through 1.
 private struct RememberField: View {
     @Bindable var preferences: Preferences
-    @State private var typed = ""
-    @FocusState private var isEditing: Bool
 
     var body: some View {
         LabeledContent(Strings.settingsRememberLabel.text) {
             HStack(spacing: 6) {
-                TextField(Strings.settingsRememberLabel.text, text: $typed)
-                    .multilineTextAlignment(.trailing)
+                CountField(label: Strings.settingsRememberLabel.text, count: $preferences.rememberCount)
                     .frame(width: 64)
-                    .focused($isEditing)
-                    .onSubmit(confirm)
-                    .onChange(of: isEditing) { if !isEditing { confirm() } }
                 Stepper(
                     Strings.settingsRememberLabel.text,
                     value: $preferences.rememberCount,
                     in: Preferences.rememberRange,
                     step: 10
                 )
+                .labelsHidden()
             }
-            .labelsHidden()
         }
-        .onChange(of: preferences.rememberCount, initial: true) { showCount() }
+    }
+}
+
+/// A number that counts only once it has been typed out: at Return, or when
+/// the field is left.
+///
+/// Lowering Remember deletes clippings, and typing 100 passes through 1. A
+/// SwiftUI `TextField` with a format hands over every step of that. One with
+/// text and a focus state did better, but on losing the focus it could still
+/// see the text of a moment before. AppKit says when editing ended, and by
+/// then the field holds what the user typed.
+private struct CountField: NSViewRepresentable {
+    let label: String
+    @Binding var count: Int
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: "")
+        field.alignment = .right
+        field.setAccessibilityLabel(label)
+        field.delegate = context.coordinator
+        return field
     }
 
-    private func confirm() {
-        if let count = try? Int(typed, format: .number) { preferences.rememberCount = count }
-        // Clamped, or not a number at all: say what counts now.
-        showCount()
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.count = $count
+        // Not on every update, which would take away what is being typed.
+        if context.coordinator.shown != count { context.coordinator.show(count, in: field) }
     }
 
-    private func showCount() {
-        typed = preferences.rememberCount.formatted(.number)
+    func makeCoordinator() -> Coordinator { Coordinator(count: $count) }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var count: Binding<Int>
+        private(set) var shown: Int?
+
+        init(count: Binding<Int>) {
+            self.count = count
+        }
+
+        func show(_ count: Int, in field: NSTextField) {
+            shown = count
+            field.stringValue = count.formatted(.number)
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            if let typed = try? Int(field.stringValue, format: .number) { count.wrappedValue = typed }
+            // Clamped, or not a number at all: say what counts now.
+            show(count.wrappedValue, in: field)
+        }
     }
 }
