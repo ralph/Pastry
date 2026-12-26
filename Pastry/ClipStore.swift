@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The clipboard history, newest first.
 ///
@@ -7,23 +8,26 @@ import Foundation
 /// the list is capped. Nothing in here touches AppKit or the pasteboard, so it
 /// is all directly testable.
 @MainActor
+@Observable
 final class ClipStore {
     private(set) var clips: [Clip] = []
 
     /// Fires after any change to the list, so the history can be written.
     /// Not fired by `load(_:)`, which is where the list came from.
-    var onChange: (() -> Void)?
+    @ObservationIgnored var onChange: (() -> Void)?
 
     /// How many clips to keep. Lowering it discards the oldest immediately.
     ///
     /// Clamped at zero: a negative count would make `trim()` remove more clips
     /// than the list holds, which traps. Feature 8 binds this to a Preferences
     /// control, so the value stops being under this file's control.
-    var rememberCount: Int {
+    ///
+    /// Not observed, because the assignment in `didSet` would then go through
+    /// the observed setter and run it again, without end.
+    @ObservationIgnored var rememberCount: Int {
         didSet {
-            // Assigning inside didSet does not re-run it — this is a plain
-            // class, not an @Observable one — so everything below has to be
-            // reachable in this one pass.
+            // Assigning inside didSet does not re-run it, so everything below
+            // has to be reachable in this one pass.
             rememberCount = max(0, rememberCount)
             guard rememberCount != oldValue else { return }
 

@@ -655,4 +655,74 @@ struct ClipboardMonitorTests {
         #expect(!monitor.isPolling)
         #expect(captured.map(\.text) == ["copied as the screen went off"])
     }
+
+    // MARK: - Replacing
+
+    @Test("replaces what the clipboard holds, without recording it")
+    func replacesTheCurrentText() async {
+        let clipboard = FakeClipboard()
+        var captured: [String] = []
+        let monitor = ClipboardMonitor(source: clipboard) { captured.append($0.text) }
+        clipboard.copy("user:hunter2")
+        await monitor.poll()
+
+        await monitor.replace("user:hunter2", with: "user:")
+        #expect(await clipboard.string() == "user:")
+        await monitor.poll()
+        #expect(captured == ["user:hunter2"])
+
+        // And again, now that the text is one Pastry has written itself.
+        await monitor.replace("user:", with: "user")
+        #expect(await clipboard.string() == "user")
+    }
+
+    /// Copied so recently that the loop has not seen it.
+    @Test("leaves something newer alone, and still records it")
+    func doesNotReplaceANewerCopy() async {
+        let clipboard = FakeClipboard()
+        var captured: [String] = []
+        let monitor = ClipboardMonitor(source: clipboard) { captured.append($0.text) }
+        clipboard.copy("old")
+        await monitor.poll()
+        clipboard.copy("newer")
+
+        await monitor.replace("old", with: "edited")
+
+        #expect(await clipboard.string() == "newer")
+        #expect(captured == ["old", "newer"])
+    }
+
+    @Test("reads what was copied before launch, once", arguments: [
+        ("old", "edited"), ("something else", "something else"),
+    ])
+    func replacesAfterALaunch(onClipboard: String, expected: String) async {
+        let clipboard = FakeClipboard()
+        clipboard.copy(onClipboard)
+        let monitor = ClipboardMonitor(source: clipboard) { _ in Issue.record("captured") }
+
+        await monitor.replace("old", with: "edited")
+        await monitor.replace("never there", with: "edited")
+
+        #expect(clipboard.readCount == 1)
+        #expect(await clipboard.string() == expected)
+    }
+
+    @Test("does not read a concealed clip to compare it")
+    func doesNotReadConcealedToReplace() async {
+        let clipboard = FakeClipboard()
+        clipboard.copy("old", types: [ClipboardMonitor.concealedType])
+        let monitor = ClipboardMonitor(source: clipboard) { _ in }
+        await monitor.replace("old", with: "edited")
+        #expect(clipboard.readCount == 0)
+    }
+
+    @Test("does not replace a copy that arrives while it reads")
+    func doesNotReplaceWhatArrivesMeanwhile() async {
+        let clipboard = FakeClipboard()
+        clipboard.copy("old")
+        let monitor = ClipboardMonitor(source: clipboard) { _ in }
+        clipboard.duringRead = { clipboard.copy("old, copied again with more") }
+        await monitor.replace("old", with: "edited")
+        #expect(await clipboard.string() == "old, copied again with more")
+    }
 }

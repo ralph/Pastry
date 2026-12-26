@@ -6,8 +6,8 @@ enum PasteOutcome: String, Equatable {
     case copiedWithoutPermission
     /// Permission was granted, but the event stream refused the keystroke.
     case keystrokeFailed
-    /// The user asked for this: "Paste immediately" is off, so the clipping
-    /// was put on the clipboard and nothing was typed. Not a failure, and not
+    /// The user asked for this: "Paste immediately" is off, or the clipping
+    /// was only to be copied, so nothing was typed. Not a failure, and not
     /// silent in the way `focusMoved` is — it is the setting doing what it
     /// says.
     case copiedOnly
@@ -49,7 +49,7 @@ final class Paster {
     private let write: (String) async -> Void
     private let pastesImmediately: () -> Bool
     private let frontmostAppPID: () -> pid_t?
-    private let yieldFocus: () -> Void
+    private let yieldFocus: (pid_t?) -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
     private let requestTrust: () -> Void
@@ -71,7 +71,8 @@ final class Paster {
         frontmostAppPID: @escaping () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
-        yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
+        /// Gets the process the clip is meant for, if that is known.
+        yieldFocus: @escaping (pid_t?) -> Void = { _ in NSApp.hide(nil) },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
         requestTrust: @escaping () -> Void = { Accessibility.requestTrust() },
@@ -115,8 +116,13 @@ final class Paster {
     ///   the user chose the clip. The keystroke is withheld if a third
     ///   process is in front by the time it would be sent. Nil asks for no
     ///   such check.
+    /// - Parameter typing: false to put the clip on the clipboard and leave
+    ///   it there, whatever the setting says. Still a paste in every other
+    ///   way: it may not get between another one's write and its keystroke.
     @discardableResult
-    func paste(_ text: String, into target: pid_t? = nil) async -> PasteOutcome {
+    func paste(
+        _ text: String, into target: pid_t? = nil, typing: Bool = true
+    ) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
@@ -137,7 +143,7 @@ final class Paster {
         // so it does not matter who is in front, Pastry has no reason to hide
         // itself, and there is no keystroke to need permission for. Asking
         // for Accessibility here would be asking for something unused.
-        guard pastesImmediately() else { return .copiedOnly }
+        guard typing, pastesImmediately() else { return .copiedOnly }
 
         // Asked here as well as at the end, because the write is the long
         // part and this is the earliest moment the answer is knowable. It
@@ -160,7 +166,7 @@ final class Paster {
         // status-menu path there is usually nothing to give back — the menu
         // tracks without activating an LSUIElement app — but the bezel and
         // the About panel do take focus, and this is what hands it back.
-        yieldFocus()
+        yieldFocus(target)
 
         do {
             // The window server moves focus asynchronously and reports no

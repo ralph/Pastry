@@ -22,6 +22,16 @@ final class ClipboardMonitor {
     private let catchUpLimit: Duration
     private let onCapture: (Clip) -> Void
     private var lastChangeCount: Int
+    /// What the change with that count put on the pasteboard, for
+    /// `replace(_:with:)`.
+    private var lastContents = Contents.unknown
+
+    private enum Contents {
+        /// The change was there before this monitor was, so it was never read.
+        case unknown
+        /// Nil for a change without text, or with text that is not to be read.
+        case text(String?)
+    }
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
@@ -185,7 +195,39 @@ final class ClipboardMonitor {
     /// moved the change count on by then.
     func write(_ text: String) async {
         await catchUp()
+        put(text)
+    }
+
+    private func put(_ text: String) {
         lastChangeCount = source.write(text)
+        lastContents = .text(text)
+    }
+
+    /// Replaces `old` on the pasteboard, if that is what it holds.
+    ///
+    /// For a clipping that was edited: taking a password out of it would be
+    /// worth little with the password still one ⌘V away. Anything else on the
+    /// pasteboard is something the user copied since, and stays.
+    ///
+    /// Almost always answered from memory. Only what was copied before launch
+    /// has to be read, and that read can take as long as it likes: unlike a
+    /// paste, nothing waits for this.
+    func replace(_ old: String, with new: String) async {
+        await catchUp()
+
+        let changeCount = lastChangeCount
+        guard source.changeCount == changeCount else { return }
+        if case .unknown = lastContents {
+            guard !source.hasType(Self.concealedType) else { return }
+            let text = await source.string()
+            // Nobody else has written or polled in the meantime, or what was
+            // read may not be what is there now.
+            guard source.changeCount == changeCount, lastChangeCount == changeCount else { return }
+            lastContents = .text(text)
+        }
+
+        guard case .text(old) = lastContents else { return }
+        put(new)
     }
 
     /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
@@ -263,6 +305,7 @@ final class ClipboardMonitor {
 
         if source.hasType(Self.concealedType) {
             lastChangeCount = changeCount
+            lastContents = .text(nil)
             retryingChangeCount = nil
             return
         }
@@ -297,6 +340,7 @@ final class ClipboardMonitor {
             // long as it sits on the pasteboard.
             if retryingChangeCount == changeCount {
                 lastChangeCount = changeCount
+                lastContents = .text(nil)
                 retryingChangeCount = nil
             } else {
                 retryingChangeCount = changeCount
@@ -305,6 +349,7 @@ final class ClipboardMonitor {
         }
 
         lastChangeCount = changeCount
+        lastContents = .text(text)
         retryingChangeCount = nil
         guard !text.isEmpty else { return }
 

@@ -30,6 +30,24 @@ struct PasterTests {
         #expect(!recorder.steps.contains("sendPaste"))
     }
 
+    /// "Put on Clipboard" in the window: a copy, whatever the setting says.
+    @Test("copies without typing when that is all that was asked for")
+    func copiesOnlyWithoutTyping() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
+
+        #expect(await paster.paste("hello", typing: false) == .copiedOnly)
+        #expect(recorder.steps == ["write"])
+        #expect(recorder.trustRequests == 0)
+    }
+
+    @Test("hands focus to the application the clip is meant for")
+    func yieldsFocusToTheTarget() async {
+        let recorder = Paster.Recorder()
+        await Paster.fixture(recorder: recorder).paste("hello", into: 42)
+        #expect(recorder.focusTargets == [42])
+    }
+
     /// Off, nothing is going to be typed — so Pastry has no business hiding
     /// itself, waiting out the focus settle, or asking for a permission it
     /// is not about to use.
