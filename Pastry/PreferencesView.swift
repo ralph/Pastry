@@ -22,7 +22,7 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                rememberField
+                RememberField(preferences: preferences)
                 Stepper(value: $preferences.displayCount, in: Preferences.displayRange) {
                     LabeledContent(
                         Strings.settingsDisplayLabel.text,
@@ -66,23 +66,29 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
     }
+}
 
-    /// A field beside the stepper, because the range is too long to click
-    /// through.
-    ///
-    /// `format:` hands over a number only once it has been typed out and
-    /// confirmed. That matters: lowering this count deletes clippings, and
-    /// typing 100 passes through 1.
-    private var rememberField: some View {
+/// How many clippings to keep: a field beside the stepper, because the range
+/// is too long to click through.
+///
+/// What is being typed stays in the field until Return is pressed or the
+/// field is left. A `TextField` with a format hands over every keystroke that
+/// makes a number, and lowering this count deletes clippings: typing 100
+/// passes through 1.
+private struct RememberField: View {
+    @Bindable var preferences: Preferences
+    @State private var typed = 0
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
         LabeledContent(Strings.settingsRememberLabel.text) {
             HStack(spacing: 6) {
-                TextField(
-                    Strings.settingsRememberLabel.text,
-                    value: $preferences.rememberCount,
-                    format: .number
-                )
-                .multilineTextAlignment(.trailing)
-                .frame(width: 64)
+                TextField(Strings.settingsRememberLabel.text, value: $typed, format: .number)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 64)
+                    .focused($isEditing)
+                    .onSubmit(confirm)
+                    .onChange(of: isEditing) { if !isEditing { confirm() } }
                 Stepper(
                     Strings.settingsRememberLabel.text,
                     value: $preferences.rememberCount,
@@ -92,5 +98,12 @@ struct GeneralSettingsView: View {
             }
             .labelsHidden()
         }
+        .onChange(of: preferences.rememberCount, initial: true) { typed = preferences.rememberCount }
+    }
+
+    private func confirm() {
+        preferences.rememberCount = typed
+        // Clamped, possibly to what it was, which nothing else would show.
+        typed = preferences.rememberCount
     }
 }
