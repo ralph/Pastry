@@ -10,19 +10,9 @@ import Foundation
 final class ClipStore {
     private(set) var clips: [Clip] = []
 
-    /// How soon a change needs to reach disk.
-    enum Urgency {
-        /// Can wait for a quiet moment.
-        case routine
-        /// Must be written now. Removing clips is the user deleting
-        /// something; leaving it in a buffer means a crash or a force quit in
-        /// the next couple of seconds brings it back.
-        case immediate
-    }
-
     /// Fires after any change to the list, so the history can be written.
     /// Not fired by `load(_:)`, which is where the list came from.
-    var onChange: ((Urgency) -> Void)?
+    var onChange: (() -> Void)?
 
     /// How many clips to keep. Lowering it discards the oldest immediately.
     ///
@@ -37,16 +27,12 @@ final class ClipStore {
             rememberCount = max(0, rememberCount)
             guard rememberCount != oldValue else { return }
 
-            let before = clips.count
             trim()
-            // Lowering this deletes the oldest clips, and a deletion is
-            // immediate like every other: a force quit before the next quiet
-            // moment would bring them back. Raising it deletes nothing.
-            onChange?(clips.count < before ? .immediate : .routine)
+            onChange?()
         }
     }
 
-    init(rememberCount: Int = 40) {
+    init(rememberCount: Int = Preferences.defaultRememberCount) {
         self.rememberCount = max(0, rememberCount)
     }
 
@@ -69,61 +55,90 @@ final class ClipStore {
     }
 
     /// Inserts at the top. Text already in the history moves up instead of
-    /// being duplicated, carrying the newer app and timestamp with it.
+    /// being duplicated, carrying the newer app and timestamp with it. It
+    /// stays the same clip, so whoever is showing it does not lose it.
     ///
     /// Clips whose display text is empty — blank or whitespace only — are
     /// rejected: they would occupy a history slot and draw an empty menu row.
     func add(_ clip: Clip) {
         guard !clip.displayText.isEmpty else { return }
-        clips.removeAll { $0.text == clip.text }
-        clips.insert(clip, at: 0)
+        let existing = clips.firstIndex { $0.text == clip.text }.map { clips.remove(at: $0) }
+        clips.insert(
+            Clip(id: existing?.id ?? clip.id, text: clip.text, source: clip.source, date: clip.date),
+            at: 0
+        )
         trim()
-        onChange?(.routine)
+        onChange?()
     }
 
-    /// Where a clip is now, by the text identity the rest of the store uses.
+    /// Replaces a clip's text, keeping its place, its source app and its date.
+    ///
+    /// Text another clip already has makes the two one, as copying it would:
+    /// the edited clip stays and the other goes. Text with nothing to show is
+    /// refused, by the rule `add(_:)` has.
+    ///
+    /// A clip that has left the history while it was being edited — trimmed
+    /// or cleared away — comes back at the top. Losing what the user just
+    /// typed would be worse than bringing back a clip.
+    func replaceText(of clip: Clip, with text: String) {
+        let current = firstIndex(of: clip).map { clips[$0] }
+        let edited = Clip(
+            id: clip.id, text: text, source: (current ?? clip).source, date: (current ?? clip).date
+        )
+        guard !edited.displayText.isEmpty, edited != current else { return }
+
+        clips.removeAll { $0.text == text && $0.id != clip.id }
+        if let index = firstIndex(of: clip) {
+            clips[index] = edited
+        } else {
+            clips.insert(edited, at: 0)
+            trim()
+        }
+        onChange?()
+    }
+
+    /// Where a clip is now.
     ///
     /// For a caller holding a clip it read earlier and needing to know what
     /// moved underneath it since.
     func firstIndex(of clip: Clip) -> Int? {
-        clips.firstIndex { $0.text == clip.text }
+        clips.firstIndex { $0.id == clip.id }
     }
 
     /// Removes a clip from the history.
     ///
-    /// Identified by text, like `moveToTop(_:)` and for the same reason: the
-    /// caller is acting on a clip it read earlier, and capture continues in
+    /// By identity rather than position, like `moveToTop(_:)`: the caller is
+    /// acting on a clip it read earlier, and capture continues in
     /// the meantime, so the position it saw may now hold something else. A
     /// clip that is no longer there is not an error — it may have been
     /// trimmed away or already removed.
     func remove(_ clip: Clip) {
-        guard let index = clips.firstIndex(where: { $0.text == clip.text }) else { return }
+        guard let index = firstIndex(of: clip) else { return }
         clips.remove(at: index)
-        onChange?(.immediate)
+        onChange?()
     }
 
     /// Moves a clip already in the history to the top, keeping its source app
     /// and date.
     ///
-    /// Identified by text, the same identity `add(_:)` deduplicates on, rather
-    /// than by position: the caller may be acting on a list that has shifted
-    /// since it read it. Choosing a clip is also not copying it afresh — the
+    /// By identity rather than position: the caller may be acting on a list
+    /// that has shifted since it read it. Choosing a clip is also not copying it afresh — the
     /// bezel shows when the text was first copied, so re-adding it through
     /// `add(_:)`, which stamps the current date, would be wrong.
     /// Already at the top is not a move, so nothing is announced: that is
     /// what lets `ClipChoice.choose` promote a clip on both sides of a paste
     /// and pay for the second call only when something arrived in between.
     func moveToTop(_ clip: Clip) {
-        guard let index = clips.firstIndex(where: { $0.text == clip.text }) else { return }
+        guard let index = firstIndex(of: clip) else { return }
         guard index != 0 else { return }
         let existing = clips.remove(at: index)
         clips.insert(existing, at: 0)
-        onChange?(.routine)
+        onChange?()
     }
 
     func clear() {
         clips.removeAll()
-        onChange?(.immediate)
+        onChange?()
     }
 
     /// Replaces the history with what was read from disk.

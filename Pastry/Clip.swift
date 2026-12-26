@@ -10,7 +10,7 @@ struct SourceApp: Equatable, Sendable {
 ///
 /// `appName` and `appBundleURL` describe where the text was copied from; both
 /// are optional because the frontmost application cannot always be identified.
-struct Clip: Equatable, Codable, Sendable {
+struct Clip: Equatable, Identifiable, Sendable {
     /// Characters shown per row in the status menu. The bezel shows the full text.
     static let displayLength = 40
 
@@ -22,17 +22,24 @@ struct Clip: Equatable, Codable, Sendable {
     /// anyway.
     static let previewLength = 4_000
 
+    /// Which clip this is, whatever its text says by now.
+    ///
+    /// The text cannot serve: it changes when the user edits the clip.
+    let id: UUID
     let text: String
     let appName: String?
     let appBundleURL: URL?
     let date: Date
 
-    init(text: String, source: SourceApp?, date: Date) {
+    init(id: UUID = UUID(), text: String, source: SourceApp?, date: Date) {
+        self.id = id
         self.text = text
         self.appName = source?.name
         self.appBundleURL = source?.bundleURL
         self.date = date
     }
+
+    var source: SourceApp { SourceApp(name: appName, bundleURL: appBundleURL) }
 
     /// The clip as the bezel shows it: the real text, line breaks and all,
     /// but bounded.

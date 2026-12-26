@@ -11,9 +11,12 @@ import Observation
 @Observable
 final class Preferences {
     /// Below one, a clipboard manager remembers nothing, which is a way to
-    /// lose work rather than a setting. Ninety-nine is Flycut's ceiling.
-    static let countRange = 1...99
-    static let defaultRememberCount = 40
+    /// lose work rather than a setting. The ceiling is what has been measured
+    /// to stay quick, not a limit of the database.
+    static let rememberRange = 1...1_000
+    /// What fits in a menu is far less than what is worth remembering.
+    static let displayRange = 1...99
+    static let defaultRememberCount = 200
     static let defaultDisplayCount = 30
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -38,12 +41,12 @@ final class Preferences {
 
     var rememberCount: Int {
         get { storedRememberCount }
-        set { assign(newValue, to: \.storedRememberCount, key: Key.rememberCount) }
+        set { assign(newValue, to: \.storedRememberCount, in: Self.rememberRange, key: Key.rememberCount) }
     }
 
     var displayCount: Int {
         get { storedDisplayCount }
-        set { assign(newValue, to: \.storedDisplayCount, key: Key.displayCount) }
+        set { assign(newValue, to: \.storedDisplayCount, in: Self.displayRange, key: Key.displayCount) }
     }
 
     /// Whether choosing a clipping also pastes it.
@@ -131,8 +134,12 @@ final class Preferences {
         ])
         // Clamped on the way in as well as on the way out: these are ordinary
         // defaults keys and anything at all can have written them.
-        storedRememberCount = Self.clamp(defaults.integer(forKey: Key.rememberCount))
-        storedDisplayCount = Self.clamp(defaults.integer(forKey: Key.displayCount))
+        storedRememberCount = Self.clamp(
+            defaults.integer(forKey: Key.rememberCount), to: Self.rememberRange
+        )
+        storedDisplayCount = Self.clamp(
+            defaults.integer(forKey: Key.displayCount), to: Self.displayRange
+        )
         storedLaunchAtLogin = loginItem.isEnabled
         loginItemNeedsApproval = loginItem.needsApproval
         storedHotKey = HotKeyCombination(defaults: defaults) ?? .commandShiftV
@@ -205,10 +212,11 @@ final class Preferences {
     private func assign(
         _ newValue: Int,
         to keyPath: ReferenceWritableKeyPath<Preferences, Int>,
+        in range: ClosedRange<Int>,
         key: String
     ) {
-        let clamped = Self.clamp(newValue)
-        // Compared after clamping, so a write of 1000 to a count already at
+        let clamped = Self.clamp(newValue, to: range)
+        // Compared after clamping, so a write of 5000 to a count already at
         // the ceiling announces nothing. Otherwise holding a stepper at its
         // limit would re-trim the history and schedule a disk write per tick.
         guard clamped != self[keyPath: keyPath] else { return }
@@ -217,8 +225,8 @@ final class Preferences {
         onChange?()
     }
 
-    private static func clamp(_ value: Int) -> Int {
-        min(max(value, countRange.lowerBound), countRange.upperBound)
+    private static func clamp(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
     }
 
     private enum Key {

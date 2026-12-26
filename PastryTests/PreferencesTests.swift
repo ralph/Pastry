@@ -10,7 +10,7 @@ struct PreferencesTests {
     @Test("starts at the documented defaults")
     func defaultsAreTheSpecifiedOnes() {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
-        #expect(preferences.rememberCount == 40)
+        #expect(preferences.rememberCount == 200)
         #expect(preferences.displayCount == 30)
         // On: pasting is what the application is for, and an upgrade must not
         // quietly take it away from anyone.
@@ -50,14 +50,15 @@ struct PreferencesTests {
     /// A stepper cannot produce these, but `defaults write` from the command
     /// line can, and so can a later caller.
     @Test("clamps a count to the allowed range", arguments: [
-        (0, 1), (-5, 1), (100, 99), (1, 1), (99, 99),
+        (0, 1, 1), (-5, 1, 1), (1, 1, 1), (99, 99, 99), (100, 100, 99),
+        (1_000, 1_000, 99), (1_001, 1_000, 99),
     ])
-    func clampsCounts(given: Int, expected: Int) {
+    func clampsCounts(given: Int, remembered: Int, displayed: Int) {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
         preferences.rememberCount = given
         preferences.displayCount = given
-        #expect(preferences.rememberCount == expected)
-        #expect(preferences.displayCount == expected)
+        #expect(preferences.rememberCount == remembered)
+        #expect(preferences.displayCount == displayed)
     }
 
     @Test("clamps a stored value that is out of range")
@@ -66,7 +67,7 @@ struct PreferencesTests {
         defaults.set(10_000, forKey: "rememberCount")
         defaults.set(0, forKey: "displayCount")
         let preferences = Preferences(defaults: defaults, loginItem: FakeLoginItem())
-        #expect(preferences.rememberCount == 99)
+        #expect(preferences.rememberCount == 1_000)
         #expect(preferences.displayCount == 1)
     }
 
@@ -222,16 +223,16 @@ struct PreferencesTests {
         #expect(changes == 0)
     }
 
-    /// The clamp must not swallow the change it clamped: setting 1000 from 40
-    /// really is a change to 99, and the history has to be trimmed for it.
+    /// The clamp must not swallow the change it clamped: setting 5000 from 200
+    /// really is a change to 1000, and the history has to be trimmed for it.
     @Test("announces a change that arrived out of range")
     func announcesAClampedChange() {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
         var changes = 0
         preferences.onChange = { changes += 1 }
 
-        preferences.rememberCount = 1_000
-        #expect(preferences.rememberCount == 99)
+        preferences.rememberCount = 5_000
+        #expect(preferences.rememberCount == 1_000)
         #expect(changes == 1)
     }
 
@@ -255,13 +256,13 @@ struct PreferencesTests {
     @Test("stays silent when an out-of-range value clamps to what it already is")
     func staysSilentWhenTheClampChangesNothing() {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
-        preferences.rememberCount = 99
+        preferences.rememberCount = 1_000
         var changes = 0
         preferences.onChange = { changes += 1 }
 
-        preferences.rememberCount = 1_000
-        preferences.rememberCount = 500
-        #expect(preferences.rememberCount == 99)
+        preferences.rememberCount = 5_000
+        preferences.rememberCount = 1_001
+        #expect(preferences.rememberCount == 1_000)
         #expect(changes == 0)
     }
 }

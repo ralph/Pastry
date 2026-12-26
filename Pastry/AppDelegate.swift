@@ -13,8 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// weak, so nothing else keeps the menu's controller alive.
     private var statusMenu: StatusMenu?
     private(set) var store = ClipStore()
-    private let history = HistoryStore()
-    private var saver: DebouncedSaver?
+    private let history = HistoryDatabase()
     /// Nothing reads this; it is here to own the monitor. The poll task holds
     /// it weakly and gives up the loop the moment it is gone, so a strong
     /// reference has to live somewhere. The paster's write closure captures
@@ -71,9 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// Pushed rather than pulled so neither the store nor the menu has to
     /// know that Preferences exists. Lowering Remember discards the oldest
-    /// clippings, which ClipStore announces as a deletion, so the saver
-    /// writes it out at once instead of leaving clips on disk that the app
-    /// no longer has.
+    /// clippings, which ClipStore announces like any other change, so they
+    /// leave the disk as well.
     private func applyPreferences() {
         guard let preferences else { return }
         store.rememberCount = preferences.rememberCount
@@ -129,22 +127,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func restoreHistory() {
         store.load(history.load())
-
-        let saver = DebouncedSaver { [history] clips in history.save(clips) }
-        store.onChange = { [weak self, weak saver] urgency in
-            guard let self, let saver else { return }
-            saver.schedule(self.store.clips)
-            // Deleting is meant to take effect now, not at the next quiet
-            // moment: a force quit in between would bring the clips back.
-            if urgency == .immediate { saver.flush() }
+        store.onChange = { [weak self] in
+            guard let self else { return }
+            history.save(store.clips)
         }
-        self.saver = saver
         Log.clipboard.info("restored \(self.store.count) clips from disk")
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // A pending write has no later moment to wait for.
-        saver?.flush()
+        // Every change has been saved already. This is for one that failed.
+        history.save(store.clips)
     }
 
     private func startMonitoring() {

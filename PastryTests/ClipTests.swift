@@ -84,15 +84,4 @@ struct ClipTests {
         #expect(clip.appName == nil)
         #expect(clip.appBundleURL == nil)
     }
-
-    @Test("survives a Codable round trip")
-    func codableRoundTrip() throws {
-        let original = Clip.fixture(
-            "round trip",
-            bundleURL: URL(fileURLWithPath: "/Applications/Safari.app"),
-            at: 1_700_000_000
-        )
-        let data = try JSONEncoder().encode(original)
-        #expect(try JSONDecoder().decode(Clip.self, from: data) == original)
-    }
 }

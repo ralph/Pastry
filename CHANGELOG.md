@@ -3,6 +3,18 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## 1.1.0 — unreleased
+
+Room for a longer history.
+
+- **Pastry can remember up to 1000 clippings**, up from 99. The default is 200
+  instead of 40, which also applies to you if you never changed it. The number
+  can now be typed in Settings as well as stepped.
+- The history moved from a JSON file into a SQLite database, so copying
+  something writes that one clipping instead of all of them. Your history
+  comes along on the first launch, and the old file is deleted. Text you
+  delete is overwritten in the database, not just forgotten.
+
 ## 1.0.0 — 2026-12-16
 
 The whole history at once, and a version number that says the app is done.
