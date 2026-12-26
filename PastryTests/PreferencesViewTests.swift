@@ -32,6 +32,7 @@ struct PreferencesViewTests {
                 editor.insertText(String(character), replacementRange: editor.selectedRange())
                 try await Task.sleep(for: .milliseconds(30))
             }
+            #expect(field.currentEditor() === editor, "still editing")
         }
         func confirm() async throws {
             (field.currentEditor() as? NSTextView)?.insertNewline(nil)
@@ -69,6 +70,23 @@ struct PreferencesViewTests {
         #expect(window.makeFirstResponder(nil))
         try await Task.sleep(for: .milliseconds(100))
         #expect(seen == [100, 1_000, 50], "leaving the field confirms as well")
+
+        // Without a pause, as when somebody types fast on a busy Mac.
+        #expect(window.makeFirstResponder(field))
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        for digit in ["7", "0", "0"] {
+            editor.insertText(digit, replacementRange: editor.selectedRange())
+        }
+        #expect(window.makeFirstResponder(nil))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(seen == [100, 1_000, 50, 700])
+
+        // The stepper beside it, with the field still being edited.
+        #expect(window.makeFirstResponder(field))
+        preferences.rememberCount = 690
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(field.stringValue == "690")
     }
 }
 
