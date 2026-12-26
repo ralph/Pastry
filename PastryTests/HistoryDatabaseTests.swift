@@ -233,7 +233,39 @@ final class HistoryDatabaseTests {
         #expect(try Data(contentsOf: file("history.unreadable.json")) == Data("this is not JSON".utf8))
     }
 
+    /// Going on would delete it: it still has its old name.
+    @Test("an unreadable legacy file that cannot be renamed is left where it is")
+    func keepsAnUnreadableLegacyFileItCannotRename() throws {
+        try writeLegacyFile("this is not JSON")
+        let blocker = file("history.unreadable.json")
+        try Data("earlier".utf8).write(to: blocker)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: blocker.path(percentEncoded: false))
+        defer {
+            try? FileManager.default.setAttributes(
+                [.immutable: false], ofItemAtPath: blocker.path(percentEncoded: false)
+            )
+        }
+        #expect(reloaded().isEmpty)
+        #expect(try Data(contentsOf: legacyURL) == Data("this is not JSON".utf8))
+    }
+
     // MARK: - A file that cannot be used
+
+    @Test("files set aside can be deleted, and only those")
+    func deletesFilesSetAside() throws {
+        try writeLegacyFile("this is not JSON")
+        opened().save([Clip.fixture("before")])
+        try Data(repeating: 0x41, count: 8_192).write(to: url)
+        let database = opened()
+        database.save([Clip.fixture("after")])
+        #expect(exists(file("history.damaged.sqlite")) && exists(file("history.unreadable.json")))
+
+        database.deleteFilesSetAside()
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))
+            == ["history.sqlite"])
+        #expect(reloaded().map(\.text) == ["after"])
+    }
 
     @Test("a damaged file is set aside and a new one started")
     func setsAsideADamagedFile() throws {
@@ -247,6 +279,41 @@ final class HistoryDatabaseTests {
 
         #expect(reloaded().map(\.text) == ["after"])
         #expect(try Data(contentsOf: file("history.damaged.sqlite")) == damaged)
+    }
+
+    /// Reading the clips never touches the index on their ids, so damage
+    /// there shows only once something is written.
+    @Test("damage that only a write runs into does not end the saving")
+    func startsOverWhenAWriteFindsDamage() throws {
+        let clips = (0..<20).map { Clip.fixture("\($0)") }
+        opened().save(clips)
+        let layout = try SQLiteConnection(url: url)
+        let page = try layout.rows("SELECT rootpage FROM sqlite_schema WHERE type = 'index'") { $0.integer(0) }[0]
+        let size = try layout.rows("PRAGMA page_size") { $0.integer(0) }[0]
+        var bytes = try Data(contentsOf: url)
+        bytes.replaceSubrange((page - 1) * size ..< page * size, with: Data(repeating: 0x41, count: size))
+        try bytes.write(to: url)
+
+        let database = HistoryDatabase(url: url)
+        #expect(database.load() == clips)
+        let changed = [Clip.fixture("new")] + clips
+        #expect(database.save(changed))
+
+        #expect(reloaded() == changed)
+        #expect(exists(file("history.damaged.sqlite")))
+    }
+
+    @Test("waits for another process that is just finishing a write")
+    func waitsForABriefLock() async throws {
+        opened().save([Clip.fixture("a")])
+        let other = try SQLiteConnection(url: url)
+        try other.run("BEGIN EXCLUSIVE")
+        let release = Task.detached {
+            try await Task.sleep(for: .milliseconds(100))
+            try other.run("COMMIT")
+        }
+        #expect(reloaded().map(\.text) == ["a"])
+        try await release.value
     }
 
     /// Someone who went back to an older Pastry. Saving would delete rows

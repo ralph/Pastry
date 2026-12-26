@@ -16,6 +16,8 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     var onOpenPreferences: (() -> Void)?
     var onPasteAll: (() -> Void)?
     var onExportAll: (() -> Void)?
+    /// After Clear All has emptied the history, for what else is left of it.
+    var onClearAll: (() -> Void)?
 
     private let store: ClipStore
     /// Settable: lowering it in Preferences has to shorten the menu now,
@@ -289,6 +291,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     @objc private func clearAll() {
         store.clear()
+        onClearAll?()
     }
 
     // The nil action set on each rebuild is what normally stops these. The

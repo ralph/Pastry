@@ -4,6 +4,8 @@ import Foundation
 ///
 /// Here only to be moved into the database.
 struct LegacyHistory {
+    static let unreadableName = "history.unreadable.json"
+
     let url: URL
 
     private struct LegacyClip: Decodable {
@@ -22,7 +24,7 @@ struct LegacyHistory {
     /// A file that cannot be read is renamed and kept. It is the user's
     /// clipboard history, and leaving it is the only chance of recovering it
     /// by hand; under its old name `delete()` would take it.
-    func load() -> [Clip] {
+    func load() throws -> [Clip] {
         guard exists else { return [] }
         do {
             return try JSONDecoder()
@@ -36,7 +38,7 @@ struct LegacyHistory {
                 }
         } catch {
             Log.clipboard.error("could not read history.json, setting it aside")
-            url.setAside(as: "history.unreadable.json")
+            try url.setAside(as: Self.unreadableName)
             return []
         }
     }

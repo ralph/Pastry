@@ -150,7 +150,8 @@ and kept, and Pastry starts empty.
 ### 4.5 When the database cannot be used
 
 - **Damaged:** renamed to `history.damaged.sqlite`; Pastry starts with a new
-  one.
+  one. If the damage shows only on a write, the new one gets the clips in
+  memory. Clear All deletes this file and `history.unreadable.json`.
 - **Cannot be opened for another reason, or has a newer `user_version`:**
   Pastry starts empty, runs from memory for this session and writes nothing.
   Opening it later and saving the difference against an empty list would delete the

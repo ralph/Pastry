@@ -14,6 +14,8 @@ final class HistoryDatabase {
     /// it — and so this one leaves a later version's file alone.
     private static let schemaVersion = 1
 
+    private static let damagedName = "history.damaged.sqlite"
+
     private struct Row: Equatable {
         let clip: Clip
         /// Where the clip stands: the highest is the newest. Numbers rather
@@ -51,7 +53,7 @@ final class HistoryDatabase {
                 return try open()
             } catch let error as SQLiteError where error.meansDamage {
                 Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
-                setDamagedFileAside()
+                try setDamagedFileAside()
                 return try open()
             }
         } catch {
@@ -62,12 +64,32 @@ final class HistoryDatabase {
         }
     }
 
-    private func setDamagedFileAside() {
-        url.setAside(as: "history.damaged.sqlite")
+    private func setDamagedFileAside() throws {
+        connection = nil
+        saved = [:]
+        try url.setAside(as: Self.damagedName)
         // It belongs to the file just moved, and SQLite would try to apply it
         // to the new one.
         let journal = URL(filePath: url.path(percentEncoded: false) + "-journal")
         try? FileManager.default.removeItem(at: journal)
+    }
+
+    /// Deletes the files that were set aside.
+    ///
+    /// They are kept for recovering clippings by hand. Someone who clears the
+    /// history wants none of it left, and that includes these.
+    func deleteFilesSetAside() {
+        for name in [Self.damagedName, LegacyHistory.unreadableName] {
+            let file = url.deletingLastPathComponent().appending(path: name)
+            guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { continue }
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                Log.clipboard.error(
+                    "could not delete a file set aside: \(Self.describe(error), privacy: .public)"
+                )
+            }
+        }
     }
 
     /// What may be said about an error in the log: never its message, which
@@ -128,7 +150,7 @@ final class HistoryDatabase {
     /// In one transaction with the version, so that being cut short leaves a
     /// file the next launch starts over with.
     private func create(in connection: SQLiteConnection) throws -> [Row] {
-        let rows = ranked(legacy.load())
+        let rows = ranked(try legacy.load())
         try connection.transaction {
             // `date` is seconds since the reference date, which is what
             // `Date` holds: any other epoch would round.
@@ -174,6 +196,26 @@ final class HistoryDatabase {
     /// - Returns: whether the file now holds them.
     @discardableResult
     func save(_ clips: [Clip]) -> Bool {
+        do {
+            do {
+                return try write(clips)
+            } catch let error as SQLiteError where error.meansDamage {
+                // Reading does not touch every page, so damage can show only
+                // now. All of it is in memory: start a new file with it.
+                Log.clipboard.error("the history is damaged, setting it aside: \(error.code)")
+                try setDamagedFileAside()
+                _ = try open()
+                return try write(clips)
+            }
+        } catch {
+            Log.clipboard.error(
+                "could not write the history: \(Self.describe(error), privacy: .public)"
+            )
+            return false
+        }
+    }
+
+    private func write(_ clips: [Clip]) throws -> Bool {
         guard let connection else { return false }
 
         let rows = ranked(clips)
@@ -182,18 +224,11 @@ final class HistoryDatabase {
         let removed = saved.keys.filter { !kept.contains($0) }
         guard !changed.isEmpty || !removed.isEmpty else { return true }
 
-        do {
-            try connection.transaction {
-                for id in removed {
-                    try connection.run("DELETE FROM clip WHERE id = ?", .text(id.uuidString))
-                }
-                for row in changed { try write(row, to: connection) }
+        try connection.transaction {
+            for id in removed {
+                try connection.run("DELETE FROM clip WHERE id = ?", .text(id.uuidString))
             }
-        } catch {
-            Log.clipboard.error(
-                "could not write the history: \(Self.describe(error), privacy: .public)"
-            )
-            return false
+            for row in changed { try write(row, to: connection) }
         }
         saved = Dictionary(uniqueKeysWithValues: rows.map { ($0.clip.id, $0) })
         return true

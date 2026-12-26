@@ -37,6 +37,10 @@ final class SQLiteConnection {
             throw SQLiteError(code: code)
         }
         self.handle = handle
+        // Another copy of Pastry, on its way out during an update, may be
+        // writing its last change. That takes milliseconds; without this it
+        // is an error at once.
+        sqlite3_busy_timeout(handle, 500)
     }
 
     deinit {
