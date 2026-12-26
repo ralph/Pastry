@@ -21,6 +21,10 @@ final class ClipboardMonitor {
     /// How long a write will wait for its catch-up; see `write(_:)`.
     private let catchUpLimit: Duration
     private let onCapture: (Clip) -> Void
+    /// Told what text the pasteboard holds, whenever that changes: nil if
+    /// there is none, or none that is to be read. Not told what was on it
+    /// before this monitor was there.
+    var onContents: ((String?) -> Void)?
     private var lastChangeCount: Int
     /// What the change with that count put on the pasteboard, for
     /// `replace(_:with:)`.
@@ -207,6 +211,7 @@ final class ClipboardMonitor {
         lastChangeCount = changeCount
         lastContents = .text(text)
         retryingChangeCount = nil
+        onContents?(text)
     }
 
     /// Announces a `replace(_:with:)`, from the moment the history changes.

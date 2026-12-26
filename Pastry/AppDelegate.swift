@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let monitor = ClipboardMonitor(source: SystemClipboard()) { [weak self] clip in
             self?.record(clip)
         }
+        monitor.onContents = { [weak self] in self?.historyModel.clipboardText = $0 }
         monitor.start()
         self.monitor = monitor
         // Writes go through the monitor so the clip Pastry puts on the

@@ -21,6 +21,7 @@ enum Strings: String, CaseIterable {
     case exportFileName = "export.filename.label"
     case historyCancel = "history.cancel.button"
     case historyCharacters = "history.characters.value"
+    case historyCopied = "history.copied.hint"
     case historyCopy = "history.copy.button"
     case historyDelete = "history.delete.button"
     case historyDiscard = "history.discard.button"

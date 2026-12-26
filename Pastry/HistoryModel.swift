@@ -146,6 +146,17 @@ final class HistoryModel {
 
     // MARK: - Actions
 
+    /// The text on the clipboard, as far as it is known.
+    var clipboardText: String?
+
+    /// Whether putting the selected clipping on the clipboard would change
+    /// nothing. Being the first is not enough: something that is no clipping,
+    /// such as an image or a password, may have been copied since.
+    var isAlreadyOnClipboard: Bool {
+        guard let clip = actionableClip, let clipboardText else { return false }
+        return clip.id == store.clips.first?.id && clip.text.hasSameBytes(as: clipboardText)
+    }
+
     func putOnClipboard() {
         guard let clip = actionableClip else { return }
         onPutOnClipboard?(clip)

@@ -162,6 +162,23 @@ struct HistoryModelTests {
         #expect(store.count == 4)
     }
 
+    @Test("knows when putting it on the clipboard would change nothing")
+    func alreadyOnClipboard() {
+        // Not known, as for what was copied before launch.
+        #expect(!model.isAlreadyOnClipboard)
+        model.clipboardText = "a"
+        #expect(model.isAlreadyOnClipboard)
+
+        // The first one, but an image or a password has been copied since.
+        model.clipboardText = nil
+        #expect(!model.isAlreadyOnClipboard)
+
+        // On the clipboard, but it would still move to the top.
+        select("b")
+        model.clipboardText = "b"
+        #expect(!model.isAlreadyOnClipboard)
+    }
+
     // MARK: - Editing
 
     @Test("saving changes the clipping where it is and reports both texts")

@@ -133,6 +133,22 @@ struct ClipboardMonitorTests {
         return (clipboard, monitor)
     }
 
+    @Test("tells what the pasteboard holds, whoever put it there")
+    func reportsContents() async {
+        let (clipboard, monitor) = makeMonitor { _ in }
+        var contents: [String?] = []
+        monitor.onContents = { contents.append($0) }
+        await monitor.poll()
+        #expect(contents.isEmpty)
+
+        clipboard.copy("copied")
+        await monitor.poll()
+        await monitor.write("pasted")
+        clipboard.copy("secret", types: [ClipboardMonitor.concealedType])
+        await monitor.poll()
+        #expect(contents == ["copied", "pasted", nil])
+    }
+
     @Test("captures nothing when the pasteboard has not changed")
     func noChangeNoCapture() async {
         var captured: [Clip] = []

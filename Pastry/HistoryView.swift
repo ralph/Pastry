@@ -12,7 +12,7 @@ struct HistoryView: View {
         } detail: {
             ClipDetail(model: model).navigationSplitViewColumnWidth(min: 340, ideal: 560)
         }
-        .navigationTitle("Pastry")
+        .navigationTitle(Text(verbatim: "Pastry"))
         .searchable(text: $model.query, prompt: Strings.historySearch.text)
         .searchFocused($isSearching)
         .onChange(of: model.findRequests) { isSearching = true }
@@ -36,7 +36,8 @@ struct HistoryView: View {
             } else {
                 Group {
                     Button(Strings.historyCopy.text, systemImage: "doc.on.clipboard") { model.putOnClipboard() }
-                        .help(Strings.historyCopy.text)
+                        .help((model.isAlreadyOnClipboard ? Strings.historyCopied : .historyCopy).text)
+                        .disabled(model.isAlreadyOnClipboard)
                     Button(Strings.historyEdit.text, systemImage: "pencil") { model.edit() }
                         .keyboardShortcut("e")
                         .help(Strings.historyEdit.text)
@@ -226,7 +227,8 @@ private struct ClippingMenu: View {
         // the text and the search field.
         let hasClip = model.actionableClip != nil
         Group {
-            Button(Strings.historyCopy.text) { model.putOnClipboard() }.disabled(!hasClip)
+            Button(Strings.historyCopy.text) { model.putOnClipboard() }
+                .disabled(!hasClip || model.isAlreadyOnClipboard)
             Button(Strings.historyEdit.text) { model.edit() }
                 .keyboardShortcut("e")
                 .disabled(!hasClip)
