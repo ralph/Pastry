@@ -36,6 +36,7 @@ extension Paster {
         keystrokeSucceeds: Bool = true,
         delay: Duration = .zero,
         frontmostAppPID: @escaping () -> pid_t? = { nil },
+        isWindowOpen: @escaping () -> Bool = { false },
         duringWrite: (@MainActor () async -> Void)? = nil
     ) -> Paster {
         recorder.duringWrite = duringWrite
@@ -49,7 +50,9 @@ extension Paster {
             },
             pastesImmediately: pastesImmediately,
             frontmostAppPID: frontmostAppPID,
-            yieldFocus: { recorder.steps.append("yieldFocus") },
+            isWindowOpen: isWindowOpen,
+            hide: { recorder.steps.append("hide") },
+            activate: { recorder.steps.append("activate \($0)") },
             sendPaste: {
                 recorder.steps.append("sendPaste")
                 return keystrokeSucceeds

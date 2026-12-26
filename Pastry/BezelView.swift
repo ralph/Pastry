@@ -26,8 +26,8 @@ struct BezelView: View {
     private var header: some View {
         if let clip {
             HStack(spacing: 8) {
-                if let icon = sourceIcon(for: clip) {
-                    Image(nsImage: icon)
+                if let bundle = clip.appBundleURL {
+                    Image(nsImage: AppIcon.image(for: bundle))
                         .resizable()
                         .frame(width: 18, height: 18)
                 }
@@ -61,10 +61,5 @@ struct BezelView: View {
                 .background(.quaternary, in: Capsule())
                 .frame(maxWidth: .infinity, alignment: .center)
         }
-    }
-
-    private func sourceIcon(for clip: Clip) -> NSImage? {
-        guard let url = clip.appBundleURL else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path(percentEncoded: false))
     }
 }

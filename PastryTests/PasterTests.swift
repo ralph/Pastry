@@ -13,7 +13,7 @@ struct PasterTests {
         let outcome = await paster.paste("hello")
 
         #expect(outcome == .pasted)
-        #expect(recorder.steps == ["write", "yieldFocus", "sendPaste"])
+        #expect(recorder.steps == ["write", "hide", "sendPaste"])
         #expect(recorder.written == ["hello"])
     }
 
@@ -27,6 +27,55 @@ struct PasterTests {
         #expect(await paster.paste("hello") == .copiedOnly)
         // The whole point: the clipping is on the pasteboard.
         #expect(recorder.written == ["hello"])
+        #expect(!recorder.steps.contains("sendPaste"))
+    }
+
+    /// "Put on Clipboard" in the window: a copy, whatever the setting says.
+    @Test("copies without typing when that is all that was asked for")
+    func copiesOnlyWithoutTyping() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
+
+        #expect(await paster.paste("hello", typing: false) == .copiedOnly)
+        #expect(recorder.steps == ["write"])
+        #expect(recorder.trustRequests == 0)
+    }
+
+    // MARK: - With Pastry's window open
+
+    private nonisolated static let ours = ProcessInfo.processInfo.processIdentifier
+
+    @Test("types nothing when Pastry itself was in front", arguments: [ours, nil])
+    func copiesOnlyForPastryItself(target: pid_t?) async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(isTrusted: { false }, recorder: recorder, isWindowOpen: { true })
+        #expect(await paster.paste("hello", into: target) == .copiedOnly)
+        #expect(recorder.steps == ["write"])
+        #expect(recorder.trustRequests == 0)
+    }
+
+    @Test("pastes into the other application once that is in front")
+    func waitsForTheOtherApplication() async {
+        let recorder = Paster.Recorder()
+        var inFront = [42, Self.ours, Self.ours]
+        let paster = Paster.fixture(
+            recorder: recorder,
+            frontmostAppPID: { inFront.isEmpty ? 42 : inFront.removeFirst() },
+            isWindowOpen: { true }
+        )
+        #expect(await paster.paste("hello", into: 42) == .pasted)
+        #expect(recorder.steps == ["write", "activate 42", "sendPaste"], "without hiding the window")
+        #expect(inFront.isEmpty)
+    }
+
+    /// ⌘V would end up in the clipping being edited.
+    @Test("types nothing if Pastry stays in front")
+    func doesNotTypeIntoItsOwnWindow() async {
+        let recorder = Paster.Recorder()
+        let paster = Paster.fixture(
+            recorder: recorder, frontmostAppPID: { Self.ours }, isWindowOpen: { true }
+        )
+        #expect(await paster.paste("hello", into: 42) == .focusMoved)
         #expect(!recorder.steps.contains("sendPaste"))
     }
 
@@ -44,7 +93,7 @@ struct PasterTests {
 
         #expect(await paster.paste("hello") == .copiedOnly)
         #expect(recorder.trustRequests == 0)
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
         #expect(recorder.steps == ["write"])
     }
 
@@ -90,7 +139,7 @@ struct PasterTests {
         let paster = Paster.fixture(isTrusted: { false }, recorder: recorder)
         await paster.paste("hello")
         #expect(!recorder.steps.contains("sendPaste"))
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
     }
 
     @Test("asks for permission when it is missing")
@@ -140,11 +189,11 @@ struct PasterTests {
         // first paste to announce that it holds the guard, bounded so a
         // regression fails rather than hangs.
         var spins = 0
-        while !recorder.steps.contains("yieldFocus"), spins < 10_000 {
+        while !recorder.steps.contains("hide"), spins < 10_000 {
             await Task.yield()
             spins += 1
         }
-        #expect(recorder.steps.contains("yieldFocus"), "the first paste never reached its wait")
+        #expect(recorder.steps.contains("hide"), "the first paste never reached its wait")
 
         let second = await paster.paste("B")
         let firstOutcome = await first
@@ -216,7 +265,7 @@ struct PasterTests {
         // Nor was focus yielded and the settle waited out for a keystroke
         // that was never going to be sent: the question is asked as soon as
         // the write is done.
-        #expect(!recorder.steps.contains("yieldFocus"))
+        #expect(!recorder.steps.contains("hide"))
         // The clip still reached the pasteboard, so ⌘V by hand works.
         #expect(recorder.written == ["hello"])
     }

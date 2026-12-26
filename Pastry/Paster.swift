@@ -6,8 +6,8 @@ enum PasteOutcome: String, Equatable {
     case copiedWithoutPermission
     /// Permission was granted, but the event stream refused the keystroke.
     case keystrokeFailed
-    /// The user asked for this: "Paste immediately" is off, so the clipping
-    /// was put on the clipboard and nothing was typed. Not a failure, and not
+    /// The user asked for this: "Paste immediately" is off, or the clipping
+    /// was only to be copied, so nothing was typed. Not a failure, and not
     /// silent in the way `focusMoved` is — it is the setting doing what it
     /// says.
     case copiedOnly
@@ -49,7 +49,9 @@ final class Paster {
     private let write: (String) async -> Void
     private let pastesImmediately: () -> Bool
     private let frontmostAppPID: () -> pid_t?
-    private let yieldFocus: () -> Void
+    private let isWindowOpen: () -> Bool
+    private let hide: () -> Void
+    private let activate: (pid_t) -> Void
     private let sendPaste: () -> Bool
     private let isTrusted: () -> Bool
     private let requestTrust: () -> Void
@@ -60,7 +62,15 @@ final class Paster {
     /// waiting to be typed. Readable because the keystroke is synthesised
     /// into whatever window is key, so anything that could take key status
     /// in the meantime has to hold off until this is false.
-    private(set) var isPasting = false
+    private(set) var isPasting = false {
+        didSet {
+            guard !isPasting else { return }
+            let waiters = idleWaiters
+            idleWaiters = []
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(
         write: @escaping (String) async -> Void,
@@ -71,7 +81,13 @@ final class Paster {
         frontmostAppPID: @escaping () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
-        yieldFocus: @escaping () -> Void = { NSApp.hide(nil) },
+        /// Whether Pastry's own window is open, and so stays on screen while
+        /// something is pasted elsewhere.
+        isWindowOpen: @escaping () -> Bool = { false },
+        hide: @escaping () -> Void = { NSApp.hide(nil) },
+        activate: @escaping (pid_t) -> Void = {
+            NSRunningApplication(processIdentifier: $0)?.activate()
+        },
         sendPaste: @escaping () -> Bool = { Keystroke.commandV() },
         isTrusted: @escaping () -> Bool = { Accessibility.isTrusted },
         requestTrust: @escaping () -> Void = { Accessibility.requestTrust() },
@@ -80,7 +96,9 @@ final class Paster {
         self.write = write
         self.pastesImmediately = pastesImmediately
         self.frontmostAppPID = frontmostAppPID
-        self.yieldFocus = yieldFocus
+        self.isWindowOpen = isWindowOpen
+        self.hide = hide
+        self.activate = activate
         self.sendPaste = sendPaste
         self.isTrusted = isTrusted
         self.requestTrust = requestTrust
@@ -111,12 +129,31 @@ final class Paster {
         return inFront != target && inFront != ours
     }
 
+    /// Suspends until no paste is in flight.
+    func waitUntilIdle() async {
+        while isPasting { await withCheckedContinuation { idleWaiters.append($0) } }
+    }
+
+    /// Gives the keyboard back to the application the user came from.
+    ///
+    /// By hiding Pastry, unless its window is open: that would vanish with
+    /// every paste. Then the application is brought to the front instead.
+    private func yieldFocus(to target: pid_t?) {
+        if isWindowOpen(), let target { activate(target) } else { hide() }
+    }
+
     /// - Parameter target: the process the clip is meant for, as it was when
     ///   the user chose the clip. The keystroke is withheld if a third
     ///   process is in front by the time it would be sent. Nil asks for no
-    ///   such check.
+    ///   such check — but with Pastry's window open there would then be
+    ///   nobody to bring to the front, so nothing is typed.
+    /// - Parameter typing: false to put the clip on the clipboard and leave
+    ///   it there, whatever the setting says. Still a paste in every other
+    ///   way: it may not get between another one's write and its keystroke.
     @discardableResult
-    func paste(_ text: String, into target: pid_t? = nil) async -> PasteOutcome {
+    func paste(
+        _ text: String, into target: pid_t? = nil, typing: Bool = true
+    ) async -> PasteOutcome {
         // Two pastes in flight would interleave across the wait: the first
         // would resume after the second had already replaced the pasteboard,
         // and post the second's clip. Reachable once a hotkey can start one.
@@ -137,12 +174,17 @@ final class Paster {
         // so it does not matter who is in front, Pastry has no reason to hide
         // itself, and there is no keystroke to need permission for. Asking
         // for Accessibility here would be asking for something unused.
-        guard pastesImmediately() else { return .copiedOnly }
+        guard typing, pastesImmediately() else { return .copiedOnly }
+
+        // Chosen with Pastry in front and its window open: there is no other
+        // application the user could have meant.
+        let ours = ProcessInfo.processInfo.processIdentifier
+        if isWindowOpen(), (target ?? ours) == ours { return .copiedOnly }
 
         // Asked here as well as at the end, because the write is the long
         // part and this is the earliest moment the answer is knowable. It
         // also saves hiding Pastry and waiting out the focus settle for a
-        // keystroke that is not going to be sent — and before `yieldFocus()`
+        // keystroke that is not going to be sent — and before `yieldFocus`
         // Pastry has not touched focus at all, so on the bezel's path, where
         // Pastry was never activated, a third process in front is an
         // unambiguous answer rather than one read around a lag.
@@ -160,7 +202,7 @@ final class Paster {
         // status-menu path there is usually nothing to give back — the menu
         // tracks without activating an LSUIElement app — but the bezel and
         // the About panel do take focus, and this is what hands it back.
-        yieldFocus()
+        yieldFocus(to: target)
 
         do {
             // The window server moves focus asynchronously and reports no
@@ -170,6 +212,16 @@ final class Paster {
             // Cancelled. Falling through would fire the keystroke early, into
             // whatever happens to have focus now — the opposite of stopping.
             return .cancelled
+        }
+
+        // With the window open, Pastry still being in front is not only the
+        // lag `hasFocusMoved` allows for: ⌘V would go into the search field,
+        // or into the clipping being edited. So wait it out, up to a point.
+        var waits = 0
+        while isWindowOpen(), frontmostAppPID() == ours {
+            guard waits < 5 else { return .focusMoved }
+            waits += 1
+            do { try await Task.sleep(for: delay) } catch { return .cancelled }
         }
 
         // The sleep can finish while the main actor is busy; a cancellation

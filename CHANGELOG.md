@@ -5,8 +5,15 @@ Pastry's own history. Flycut's, up to 1.9.7, is in
 
 ## 1.1.0 — unreleased
 
-Room for a longer history.
+Room for a longer history, and a window to look at it.
 
+- **A window for the history**, under **Open Pastry** in the menu or by opening
+  the app again. It lists every clipping with the app it came from, shows the
+  selected one in full, and searches text and app names together. Put a
+  clipping on the clipboard without pasting it, delete it, or edit it: a
+  password can go without the clipping going with it, from the clipboard as
+  well if it is still there. Pastry has a Dock icon only while this window is
+  open.
 - **Pastry can remember up to 1000 clippings**, up from 99. The default is 200
   instead of 40, which also applies to you if you never changed it. The number
   can now be typed in Settings as well as stepped.

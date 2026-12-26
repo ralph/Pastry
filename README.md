@@ -20,8 +20,7 @@ Click the scissors in the menu bar for the recent clippings, with a search
 field to filter them. Choosing one pastes it where you were typing. The menu
 also holds **Clear All**; **All Clippings**, which pastes the whole history at
 once, oldest first and one per line, or exports it to a text file;
-**Settings…**, **About Pastry**, and **Quit Pastry**, which is the only way to
-quit an app with no Dock icon.
+**Open Pastry**, **Settings…**, **About Pastry**, and **Quit Pastry**.
 
 Or hold **⇧⌘V** and tap **V** to walk back through the history in a bezel on
 screen; let go of the modifiers and the clipping you stopped on is pasted. The
@@ -39,6 +38,22 @@ combination is yours to change.
 | ⌘, | open Settings |
 
 Enter and forward delete work too.
+
+**Shows you the whole of it.** **Open Pastry** in the menu, or opening the app
+again, brings up a window with every clipping on the left and the selected one
+on the right: its full text, the app it came from and when. The search looks at
+the text and the app's name, so `terminal curl` finds the curl commands copied
+from Terminal.
+
+| In the window | |
+| --- | --- |
+| ⌘C in the list | put the clipping on the clipboard and at the top; nothing is pasted |
+| ⌘E | edit it — take a password out, fix a typo — then ⌘S to save or Escape to cancel |
+| Delete in the list | remove it |
+| ⌘F | search |
+
+Saving also replaces the text on the clipboard if it is still there. Pastry has
+a Dock icon and a main menu while this window is open, and neither otherwise.
 
 **Keeps the history across launches**, in
 `~/Library/Application Support/Pastry/history.sqlite`, in a directory only you

@@ -21,7 +21,24 @@ final class ClipboardMonitor {
     /// How long a write will wait for its catch-up; see `write(_:)`.
     private let catchUpLimit: Duration
     private let onCapture: (Clip) -> Void
+    /// Told what text the pasteboard holds, whenever that changes: nil if
+    /// there is none, or none that is to be read. Not told what was on it
+    /// before this monitor was there.
+    var onContents: ((String?) -> Void)?
     private var lastChangeCount: Int
+    /// What the change with that count put on the pasteboard, for
+    /// `replace(_:with:)`.
+    private var lastContents = Contents.unknown
+
+    /// Texts being edited out of the history right now; see `expectReplacing(_:)`.
+    private var beingReplaced: [String] = []
+
+    private enum Contents {
+        /// The change was there before this monitor was, so it was never read.
+        case unknown
+        /// Nil for a change without text, or with text that is not to be read.
+        case text(String?)
+    }
     /// A change whose text could not be read yet, awaiting one more attempt.
     private var retryingChangeCount: Int?
     private var pollTask: Task<Void, Never>?
@@ -185,7 +202,59 @@ final class ClipboardMonitor {
     /// moved the change count on by then.
     func write(_ text: String) async {
         await catchUp()
-        lastChangeCount = source.write(text)
+        settle(source.write(text), text: text)
+    }
+
+    /// Done with a change. In one place, because a count without its text
+    /// would have `replace(_:with:)` write over something newer.
+    private func settle(_ changeCount: Int, text: String?) {
+        lastChangeCount = changeCount
+        lastContents = .text(text)
+        retryingChangeCount = nil
+        onContents?(text)
+    }
+
+    /// Announces a `replace(_:with:)`, from the moment the history changes.
+    ///
+    /// The old text may have been copied once more just before, unseen as
+    /// yet. Recording that now would put right back what was edited out.
+    func expectReplacing(_ old: String) {
+        beingReplaced.append(old)
+    }
+
+    /// Replaces `old` on the pasteboard, if that is what it holds.
+    ///
+    /// For a clipping that was edited: taking a password out of it would be
+    /// worth little with the password still one ⌘V away. Anything else on the
+    /// pasteboard is something the user copied since, and stays.
+    ///
+    /// Almost always answered from memory. Only what was copied before launch
+    /// has to be read, and like a paste's catch-up that is given up on after
+    /// `catchUpLimit`, or one dead provider would hold up every later edit.
+    ///
+    /// Preceded by `expectReplacing(_:)`, which this ends.
+    func replace(_ old: String, with new: String) async {
+        defer {
+            if let index = beingReplaced.firstIndex(where: { $0.hasSameBytes(as: old) }) {
+                beingReplaced.remove(at: index)
+            }
+        }
+        await catchUp()
+
+        let changeCount = lastChangeCount
+        guard source.changeCount == changeCount else { return }
+        if case .unknown = lastContents {
+            guard !source.hasType(Self.concealedType) else { return }
+            let read = Task { [source] in await source.string() }
+            guard let text = await wait(for: read, atMost: catchUpLimit) else { return }
+            // Nobody else has written or polled in the meantime, or what was
+            // read may not be what is there now.
+            guard source.changeCount == changeCount, lastChangeCount == changeCount else { return }
+            lastContents = .text(text)
+        }
+
+        guard case .text(let text?) = lastContents, text.hasSameBytes(as: old) else { return }
+        settle(source.write(new), text: new)
     }
 
     /// Runs the two polls, and stops waiting for them after `catchUpLimit`.
@@ -199,17 +268,6 @@ final class ClipboardMonitor {
     /// the case that does read, where it is a fraction of a wait that already
     /// involves one.
     ///
-    /// A stream rather than a continuation: both arms can finish, and
-    /// resuming a continuation twice is a crash, while a second yield to a
-    /// stream nobody is reading is dropped. It leans on `makeStream`'s
-    /// default unbounded buffering, because both arms can yield before the
-    /// loop starts iterating and only unbounded buffering promises the first
-    /// yield survives. A `bufferingPolicy` that dropped it would hang the
-    /// write for ever — this bug, reintroduced by a tidy-up.
-    ///
-    /// Not a task group either: a group awaits its children on the way out,
-    /// and the read is exactly the child that will not come back.
-    ///
     /// Cancelling the task that called this ends the wait early, an
     /// `AsyncStream` terminating on consumer cancellation, and the write
     /// would then go ahead with no catch-up at all. Nothing cancels it today
@@ -219,12 +277,6 @@ final class ClipboardMonitor {
     private func catchUp() async {
         guard source.changeCount != lastChangeCount else { return }
 
-        // Copied out so the timer does not capture self. It inherits the main
-        // actor regardless, which makes the limit "that long, plus however
-        // long the actor stays busy" rather than a hard bound — checked with
-        // MainActor.assertIsolated, not assumed.
-        let limit = catchUpLimit
-        let (finished, report) = AsyncStream<Void>.makeStream()
         let polls = Task { @MainActor [weak self] in
             await self?.poll()
             // Abandoned, so the second poll is not wanted: the write has
@@ -236,19 +288,10 @@ final class ClipboardMonitor {
             // task going on to do more.
             guard !Task.isCancelled else { return }
             await self?.poll()
-            report.yield()
         }
-        let timer = Task {
-            try? await Task.sleep(for: limit)
-            report.yield()
-        }
-        for await _ in finished { break }
-        // Both arms cancelled rather than left to finish: otherwise every
-        // paste leaves a task sleeping out the rest of the limit behind it,
-        // and an abandoned catch-up goes on polling after the write.
+        await wait(for: polls, atMost: catchUpLimit)
+        // Or an abandoned catch-up goes on polling after the write.
         polls.cancel()
-        timer.cancel()
-        report.finish()
     }
 
     /// Reads the pasteboard, and captures what is on it if it is new.
@@ -262,8 +305,7 @@ final class ClipboardMonitor {
         guard changeCount != seenBeforeReading else { return }
 
         if source.hasType(Self.concealedType) {
-            lastChangeCount = changeCount
-            retryingChangeCount = nil
+            settle(changeCount, text: nil)
             return
         }
 
@@ -296,17 +338,15 @@ final class ClipboardMonitor {
             // genuinely holds no text is not re-read on every poll for as
             // long as it sits on the pasteboard.
             if retryingChangeCount == changeCount {
-                lastChangeCount = changeCount
-                retryingChangeCount = nil
+                settle(changeCount, text: nil)
             } else {
                 retryingChangeCount = changeCount
             }
             return
         }
 
-        lastChangeCount = changeCount
-        retryingChangeCount = nil
-        guard !text.isEmpty else { return }
+        settle(changeCount, text: text)
+        guard !text.isEmpty, !beingReplaced.contains(where: text.hasSameBytes) else { return }
 
         onCapture(Clip(text: text, source: frontmostApp(), date: now()))
     }

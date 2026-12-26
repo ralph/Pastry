@@ -12,7 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Retained here because NSMenu's delegate and NSMenuItem's target are both
     /// weak, so nothing else keeps the menu's controller alive.
     private var statusMenu: StatusMenu?
-    private(set) var store = ClipStore()
+    let store = ClipStore()
+    let historyModel: HistoryModel
+    private let historyWindow: HistoryWindowController
+    private var clipboardCorrection: ClipboardCorrection?
     private let history = HistoryDatabase()
     /// Nothing reads this; it is here to own the monitor. The poll task holds
     /// it weakly and gives up the loop the moment it is gone, so a strong
@@ -35,8 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the answer — `menuWillOpen` sets this, and the menu's own callback
     /// is what reads it.
     private var appBeforeTheMenu: pid_t?
+    /// Whether the history window was hidden, with ⌘H, when the menu opened.
+    private var wasWindowHidden = false
     /// True between cancelling the menu and the reopen we asked for.
     private var isReopeningMenu = false
+
+    override init() {
+        historyModel = HistoryModel(store: store)
+        historyWindow = HistoryWindowController(model: historyModel)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !AppEnvironment.isRunningTests else { return }
@@ -45,6 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startMonitoring()
         installStatusItem(displayCount: preferences.displayCount)
         installBezel()
+        connectHistoryWindow()
+    }
+
+    /// Pastry is already running and has been opened again, or its Dock icon
+    /// has been clicked. There is only one window that can be meant.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        historyWindow.show()
+        return false
     }
 
     /// Reads the settings and keeps the rest of the app in step with them.
@@ -91,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func showPreferences() {
+    func showPreferences() {
         preferencesWindow?.show()
     }
 
@@ -114,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusMenu.onWillOpen = { [weak self] in self?.menuWillOpen() }
         statusMenu.onDidClose = { [weak self] in self?.menuDidClose() }
+        statusMenu.onOpenHistory = { [weak self] in self?.historyWindow.show() }
         statusMenu.onOpenPreferences = { [weak self] in self?.showPreferences() }
         statusMenu.onPasteAll = { [weak self] in self?.pasteAll() }
         statusMenu.onExportAll = { [weak self] in
@@ -131,8 +151,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onChange = { [weak self] in
             guard let self else { return }
             history.save(store.clips)
+            historyModel.historyChanged()
         }
         Log.clipboard.info("restored \(self.store.count) clips from disk")
+    }
+
+    private func connectHistoryWindow() {
+        historyModel.askAboutDraft = { [weak self] in self?.historyWindow.askAboutDraft() ?? .stay }
+        historyModel.onPutOnClipboard = { [weak self] clip in
+            self?.choose(clip, into: nil, typing: false)
+        }
+        historyModel.onEdited = { [weak self] old, new in
+            self?.clipboardCorrection?.replace(old, with: new)
+        }
+    }
+
+    /// How long quitting waits for the clipboard, which can be waiting for
+    /// another application that does not answer.
+    private static let clipboardCorrectionLimit: Duration = .seconds(4)
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard historyModel.finishEditing() else { return .terminateCancel }
+        guard let correction = clipboardCorrection?.latest else { return .terminateNow }
+
+        // Usually done long ago. If not, the text that was edited out would
+        // stay on the clipboard for good.
+        Task {
+            await wait(for: correction, atMost: Self.clipboardCorrectionLimit)
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -144,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let monitor = ClipboardMonitor(source: SystemClipboard()) { [weak self] clip in
             self?.record(clip)
         }
+        monitor.onContents = { [weak self] in self?.historyModel.clipboardText = $0 }
         monitor.start()
         self.monitor = monitor
         // Writes go through the monitor so the clip Pastry puts on the
@@ -151,13 +200,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // spares the next poll reading the whole thing back. Captured
         // strongly: this delegate owns both for the process lifetime, so there
         // is no cycle, and a nil monitor would mean pasting stale text.
-        paster = Paster(
+        let paster = Paster(
             write: { text in await monitor.write(text) },
             // Weak, because the delegate owns the preferences and the paster
             // alike; defaulting to true means a paste never silently stops
             // working if the preferences have gone away.
-            pastesImmediately: { [weak self] in self?.preferences?.pastesImmediately ?? true }
+            pastesImmediately: { [weak self] in self?.preferences?.pastesImmediately ?? true },
+            isWindowOpen: { [weak self] in self?.historyWindow.isOpen ?? false }
         )
+        self.paster = paster
+        clipboardCorrection = ClipboardCorrection(paster: paster, monitor: monitor)
     }
 
     /// How long to let activation settle before putting the menu back up.
@@ -190,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         isReopeningMenu = true
+        wasWindowHidden = historyWindow.isOpen && NSApp.isHidden
         previousApp = NSWorkspace.shared.frontmostApplication
         appBeforeTheMenu = previousApp?.processIdentifier
         // Activating would close the menu anyway, so close it deliberately.
@@ -226,6 +279,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Pastry is frontmost here anyway, so yielding is uncontested.
         previousApp?.activate()
         previousApp = nil
+
+        // Opening the menu activated Pastry, which uncovers its window. Later,
+        // because the chosen row may be about to open one, and that stays.
+        guard wasWindowHidden else { return }
+        wasWindowHidden = false
+        afterActivationDelay { _ in
+            if !NSApp.isActive { NSApp.hide(nil) }
+        }
     }
 
     private func afterActivationDelay(_ body: @escaping @MainActor (AppDelegate) -> Void) {
@@ -311,11 +372,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ///   knows its own answer and says so, rather than this inferring one:
     ///   inferring it meant reading `previousApp`, whose lifetime depends on
     ///   an AppKit ordering nothing here should rest on.
-    private func choose(_ clip: Clip, into target: pid_t?) {
+    /// - Parameter typing: false to only put the clip on the clipboard.
+    private func choose(_ clip: Clip, into target: pid_t?, typing: Bool = true) {
         Task { [weak self] in
             guard let self, let paster else { return }
             let outcome = await ClipChoice.choose(
-                clip, in: store, with: paster, into: target
+                clip, in: store, with: paster, into: target, typing: typing
             )
             Log.clipboard.info(
                 "chose a clip of \(clip.text.utf8.count) bytes: \(outcome.rawValue, privacy: .public)"

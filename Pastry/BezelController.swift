@@ -80,6 +80,7 @@ final class BezelController: BezelPanelDelegate {
         // hidden application's windows stay ordered out however often they
         // are told to come forward. Without activating, so the paste after
         // this one still lands where the user is typing.
+        wasAppHidden = NSApp.isHidden
         NSApp.unhideWithoutActivation()
         // Marked as showing before it is ordered in, not after: losing key
         // status is a dismissal, and the delegate ignores one while this is
@@ -104,7 +105,15 @@ final class BezelController: BezelPanelDelegate {
         }
     }
 
+    /// Whether Pastry was hidden before the bezel came up. Its history window
+    /// may be among what that uncovers, and goes again with the bezel.
+    private var wasAppHidden = false
+
     func hide() {
+        defer {
+            if wasAppHidden { NSApp.hide(nil) }
+            wasAppHidden = false
+        }
         // Cleared first: ordering out gives up key status, which comes back
         // through bezelPanelDidResignKey, and the flag is what stops that
         // from running the dismissal a second time.

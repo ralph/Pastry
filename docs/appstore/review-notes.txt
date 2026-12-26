@@ -1,10 +1,13 @@
 WHERE THE APP IS AFTER YOU LAUNCH IT
 
-Pastry has no window and no Dock icon. It is a menu-bar app: the only thing
-that appears when you launch it is a small scissors icon at the right-hand
-end of the macOS menu bar. Nothing opens, nothing lands in the Dock, and it
-does not appear in Command-Tab. If launching the app looks like it did
+Pastry is a menu-bar app: the only thing that appears when you launch it is a
+small scissors icon at the right-hand end of the macOS menu bar. No window
+opens and nothing lands in the Dock. If launching the app looks like it did
 nothing, this is why.
+
+It does have a window, which shows the history. Choose Open Pastry from the
+scissors menu, or open the app a second time. While that window is open,
+Pastry has a Dock icon and appears in Command-Tab; when it closes, both go.
 
 The App Store icon is a pastry shaped like a clipboard, with scissors on it.
 The menu-bar icon is a plain pair of scissors: a menu-bar icon has to be a
@@ -31,6 +34,10 @@ HOW TO TEST IT, IN ABOUT A MINUTE
    panel appears in the middle of the screen showing one clipping at a time,
    walking back through the history. Release the modifier keys and the
    clipping you stopped on is pasted.
+6. Choose Open Pastry from the menu. The window lists the same clippings on
+   the left and shows the selected one on the right. The toolbar puts it on
+   the clipboard, makes it editable, or deletes it, and searches by text or
+   by the application it was copied from.
 
 All Clippings, in the same menu under Clear All, acts on the whole history:
 Paste puts every clipping, oldest first and one per line, into the application

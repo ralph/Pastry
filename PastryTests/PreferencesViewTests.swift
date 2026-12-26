@@ -21,7 +21,7 @@ struct PreferencesViewTests {
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
         defer { window.close() }
-        let field = try #require(window.contentView?.firstTextField)
+        let field = try #require(window.contentView?.firstView(NSTextField.self, where: \.isEditable))
         #expect(field.stringValue == "200")
 
         func enter(_ text: String) async throws {
@@ -87,12 +87,5 @@ struct PreferencesViewTests {
         preferences.rememberCount = 690
         try await Task.sleep(for: .milliseconds(100))
         #expect(field.stringValue == "690")
-    }
-}
-
-private extension NSView {
-    var firstTextField: NSTextField? {
-        if let field = self as? NSTextField, field.isEditable { return field }
-        return subviews.lazy.compactMap(\.firstTextField).first
     }
 }

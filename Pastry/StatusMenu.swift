@@ -13,6 +13,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
 
     var onWillOpen: (() -> Void)?
     var onDidClose: (() -> Void)?
+    var onOpenHistory: (() -> Void)?
     var onOpenPreferences: (() -> Void)?
     var onPasteAll: (() -> Void)?
     var onExportAll: (() -> Void)?
@@ -197,6 +198,7 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
             allClippings.submenu?.addItem(item)
         }
         menu.addItem(.separator())
+        addItem(Strings.menuOpen.text, action: #selector(openHistory), target: self)
         addItem(Strings.menuSettings.text, action: #selector(preferences), keyEquivalent: ",", target: self)
         addItem(Strings.menuAbout.text, action: #selector(about), target: self)
         addItem(Strings.menuQuit.text, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -258,6 +260,10 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
         stretchSearchField()
     }
 
+    @objc private func openHistory() {
+        onOpenHistory?()
+    }
+
     @objc private func preferences() {
         onOpenPreferences?()
     }
@@ -308,9 +314,6 @@ final class StatusMenu: NSObject, NSMenuDelegate, NSSearchFieldDelegate {
     }
 
     @objc private func about() {
-        // Ignoring other apps on purpose: the cooperative form does not
-        // activate an agent app, and the panel would open behind everything.
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(nil)
+        AboutPanel.show()
     }
 }
