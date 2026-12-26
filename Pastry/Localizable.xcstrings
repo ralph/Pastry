@@ -745,6 +745,60 @@
         }
       }
     },
+    "quit.closewindow.button": {
+      "comment": "Button of the alert ⌘Q brings up: closes Pastry's window and leaves Pastry running.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Fenster schließen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only Close Window"
+          }
+        }
+      }
+    },
+    "quit.confirm.message": {
+      "comment": "Text of the alert ⌘Q brings up while a window is open.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beendet merkt sich Pastry nicht mehr, was du kopierst. Schließt du nur das Fenster, läuft es in der Menüleiste weiter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it has quit, Pastry no longer remembers what you copy. If you only close the window, it keeps running in the menu bar."
+          }
+        }
+      }
+    },
+    "quit.confirm.title": {
+      "comment": "Title of the alert ⌘Q brings up while a window is open.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastry beenden?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit Pastry?"
+          }
+        }
+      }
+    },
     "settings.general.clippings.value": {
       "comment": "The value beside the Remember and Display steppers. %lld is the number of clippings.",
       "extractionState": "manual",

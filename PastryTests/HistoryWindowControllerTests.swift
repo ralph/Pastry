@@ -42,19 +42,21 @@ struct HistoryWindowControllerTests {
         fixture.controller.window?.close()
     }
 
-    /// Without any help from the main menu, which has no Close until the
-    /// first time a menu is opened.
-    @Test("⌘W closes the window")
-    func commandWCloses() throws {
+    /// Without any help from the main menu, which has neither Close nor
+    /// Pastry's own Quit until the first time a menu is opened.
+    @Test("⌘W closes the window, and ⌘Q asks")
+    func shortcuts() throws {
         let fixture = Fixture()
+        var quits = 0
+        fixture.controller.onQuit = { quits += 1 }
         fixture.controller.show()
         let window = try #require(fixture.controller.window)
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-            windowNumber: window.windowNumber, context: nil, characters: "w",
-            charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13
-        ))
-        #expect(window.performKeyEquivalent(with: event))
+
+        #expect(window.performKeyEquivalent(with: try .command("q", keyCode: 12)))
+        #expect(quits == 1)
+        #expect(fixture.controller.isOpen)
+
+        #expect(window.performKeyEquivalent(with: try .command("w", keyCode: 13)))
         #expect(!fixture.controller.isOpen)
     }
 

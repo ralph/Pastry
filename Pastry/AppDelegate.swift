@@ -27,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
     private(set) var preferences: Preferences?
     private var preferencesWindow: PreferencesWindowController?
+    /// Settings first: closing the history looks for another window to bring
+    /// to the front.
+    private(set) lazy var quitQuestion = QuitQuestion(windows: { [weak self] in
+        [self?.preferencesWindow?.window, self?.historyWindow.window].compactMap(\.self)
+    })
     /// Whatever was active when the menu opened, so focus can go back to it.
     private var previousApp: NSRunningApplication?
     /// The same thing as a process, for the paste to compare against, and
@@ -82,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.preferences = preferences
         preferencesWindow = PreferencesWindowController(preferences: preferences)
+        preferencesWindow?.onQuit = { [weak self] in self?.quitQuestion.quit() }
         return preferences
     }
 
@@ -157,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func connectHistoryWindow() {
+        historyWindow.onQuit = { [weak self] in self?.quitQuestion.quit() }
         historyModel.askAboutDraft = { [weak self] in self?.historyWindow.askAboutDraft() ?? .stay }
         historyModel.onPutOnClipboard = { [weak self] clip in
             self?.choose(clip, into: nil, typing: false)

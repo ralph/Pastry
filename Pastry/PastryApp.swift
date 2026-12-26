@@ -11,7 +11,8 @@ struct PastryApp: App {
         .commands {
             HistoryCommands(
                 model: appDelegate.historyModel,
-                openSettings: { [appDelegate] in appDelegate.showPreferences() }
+                openSettings: { [appDelegate] in appDelegate.showPreferences() },
+                quit: { [appDelegate] in appDelegate.quitQuestion.quit() }
             )
         }
     }

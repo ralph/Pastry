@@ -12,6 +12,7 @@ import SwiftUI
 @MainActor
 final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
+    var onQuit: (() -> Void)?
     private let preferences: Preferences
 
     private static let frameName = NSWindow.FrameAutosaveName("PastrySettings")
@@ -52,7 +53,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private func makeWindow() -> NSWindow {
         // Zero, because the size comes from the view a moment later. The
         // view is the only place the window's dimensions are written down.
-        let window = NSWindow(
+        let window = PastryWindow(
             contentRect: .zero,
             styleMask: [.titled, .closable],
             backing: .buffered,
@@ -60,6 +61,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         )
         window.title = Strings.settingsWindowTitle.text
         window.delegate = self
+        if let onQuit { window.onQuit = onQuit }
         window.contentViewController = NSHostingController(
             rootView: PreferencesView(preferences: preferences)
         )

@@ -187,6 +187,7 @@ private struct ClipHeader: View {
 struct HistoryCommands: Commands {
     let model: HistoryModel
     let openSettings: () -> Void
+    let quit: () -> Void
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -195,6 +196,9 @@ struct HistoryCommands: Commands {
         // SwiftUI's own would open the empty scene `PastryApp` has to have.
         CommandGroup(replacing: .appSettings) {
             Button(Strings.menuSettings.text, action: openSettings).keyboardShortcut(",")
+        }
+        CommandGroup(replacing: .appTermination) {
+            Button(Strings.menuQuit.text, action: quit).keyboardShortcut("q")
         }
         CommandGroup(after: .pasteboard) {
             Divider()
