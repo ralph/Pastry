@@ -18,6 +18,7 @@ final class ClipboardCorrection {
     }
 
     func replace(_ old: String, with new: String) {
+        monitor.expectReplacing(old)
         latest = Task { [previous = latest, paster, monitor] in
             await previous?.value
             // A clipping about to be typed stays what it is.

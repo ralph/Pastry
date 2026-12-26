@@ -26,6 +26,9 @@ final class ClipboardMonitor {
     /// `replace(_:with:)`.
     private var lastContents = Contents.unknown
 
+    /// Texts being edited out of the history right now; see `expectReplacing(_:)`.
+    private var beingReplaced: [String] = []
+
     private enum Contents {
         /// The change was there before this monitor was, so it was never read.
         case unknown
@@ -206,6 +209,14 @@ final class ClipboardMonitor {
         retryingChangeCount = nil
     }
 
+    /// Announces a `replace(_:with:)`, from the moment the history changes.
+    ///
+    /// The old text may have been copied once more just before, unseen as
+    /// yet. Recording that now would put right back what was edited out.
+    func expectReplacing(_ old: String) {
+        beingReplaced.append(old)
+    }
+
     /// Replaces `old` on the pasteboard, if that is what it holds.
     ///
     /// For a clipping that was edited: taking a password out of it would be
@@ -213,23 +224,31 @@ final class ClipboardMonitor {
     /// pasteboard is something the user copied since, and stays.
     ///
     /// Almost always answered from memory. Only what was copied before launch
-    /// has to be read, and that read can take as long as it likes: a paste
-    /// does not wait for this, and quitting does so only for a while.
+    /// has to be read, and like a paste's catch-up that is given up on after
+    /// `catchUpLimit`, or one dead provider would hold up every later edit.
+    ///
+    /// Preceded by `expectReplacing(_:)`, which this ends.
     func replace(_ old: String, with new: String) async {
+        defer {
+            if let index = beingReplaced.firstIndex(where: { $0.hasSameBytes(as: old) }) {
+                beingReplaced.remove(at: index)
+            }
+        }
         await catchUp()
 
         let changeCount = lastChangeCount
         guard source.changeCount == changeCount else { return }
         if case .unknown = lastContents {
             guard !source.hasType(Self.concealedType) else { return }
-            let text = await source.string()
+            let read = Task { [source] in await source.string() }
+            guard let text = await wait(for: read, atMost: catchUpLimit) else { return }
             // Nobody else has written or polled in the meantime, or what was
             // read may not be what is there now.
             guard source.changeCount == changeCount, lastChangeCount == changeCount else { return }
             lastContents = .text(text)
         }
 
-        guard case .text(old) = lastContents else { return }
+        guard case .text(let text?) = lastContents, text.hasSameBytes(as: old) else { return }
         settle(source.write(new), text: new)
     }
 
@@ -322,7 +341,7 @@ final class ClipboardMonitor {
         }
 
         settle(changeCount, text: text)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !beingReplaced.contains(where: text.hasSameBytes) else { return }
 
         onCapture(Clip(text: text, source: frontmostApp(), date: now()))
     }

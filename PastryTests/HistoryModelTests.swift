@@ -128,6 +128,15 @@ struct HistoryModelTests {
         #expect(listed == ["b"])
     }
 
+    @Test("a copy made while the first search is running is found")
+    func copyDuringTheFirstSearch() async {
+        model.query = "b"
+        await Task.yield()
+        store.add(Clip.fixture("bb"))
+        await model.searching?.value
+        #expect(listed == ["bb", "b"])
+    }
+
     @Test("a new copy joins the results if it matches")
     func resultsFollowTheHistory() async {
         await search("b")

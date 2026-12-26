@@ -52,7 +52,7 @@ struct ClipTextView: NSViewRepresentable {
         textView.onCancel = isEditing ? onCancel : nil
 
         // While editing, the text view is ahead of everything else.
-        if !isEditing, context.coordinator.shown != text {
+        if !isEditing, context.coordinator.shown?.hasSameBytes(as: text) != true {
             // Only if it has to be: setting it scrolls back to the top.
             if !(textView.string as NSString).isEqual(to: text) { textView.string = text }
             context.coordinator.shown = text

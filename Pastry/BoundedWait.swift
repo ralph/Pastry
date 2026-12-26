@@ -13,19 +13,24 @@
 ///
 /// Not a task group either: a group awaits its children on the way out, and
 /// the work is exactly the child that may not come back.
+///
+/// - Returns: what the task returned, or nil if it took too long.
 @MainActor
-func wait(for work: Task<Void, Never>, atMost limit: Duration) async {
-    let (finished, report) = AsyncStream<Void>.makeStream()
-    Task {
-        await work.value
-        report.yield()
-    }
+@discardableResult
+func wait<Value: Sendable>(for work: Task<Value, Never>, atMost limit: Duration) async -> Value? {
+    let (finished, report) = AsyncStream<Value?>.makeStream()
+    Task { report.yield(await work.value) }
     let timer = Task {
         try? await Task.sleep(for: limit)
-        report.yield()
+        report.yield(nil)
     }
-    for await _ in finished { break }
+    var result: Value?
+    for await value in finished {
+        result = value
+        break
+    }
     // Otherwise every paste leaves a task sleeping out the rest of the limit.
     timer.cancel()
     report.finish()
+    return result
 }
