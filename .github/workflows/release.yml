@@ -248,7 +248,7 @@ jobs:
           elif [ "$NOTARIZED" != "true" ]; then
             printf '\n---\n\n**Signed but not notarized** — the notary secrets were incomplete, so Gatekeeper will still block this.\n' >> "$notes"
           else
-            printf '\n---\n\n**Install:** download `Pastry-%s.dmg`, open it, drag Pastry to Applications. The disk image is signed and notarized, so it opens without a Gatekeeper warning. Pastry is a menu-bar app — it has no Dock icon, and quits from **Quit Pastry** in its menu.\n' "$VERSION" >> "$notes"
+            printf '\n---\n\n**Install:** download `Pastry-%s.dmg`, open it, drag Pastry to Applications. The disk image is signed and notarized, so it opens without a Gatekeeper warning. Pastry is a menu-bar app — look for the scissors in the menu bar, and quit from **Quit Pastry** in its menu.\n' "$VERSION" >> "$notes"
           fi
           echo "notes=$notes" >> "$GITHUB_OUTPUT"
           echo "--- notes ---"; cat "$notes"

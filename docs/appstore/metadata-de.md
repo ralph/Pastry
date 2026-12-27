@@ -4,8 +4,7 @@ The German half of the store listing. `metadata.md` holds the record as a
 whole and the English (U.S.) copy; this holds every field that App Store
 Connect localizes, and the reasoning behind the wording.
 
-Not on the record yet. Pastry 0.1.2 is localized in the app but English-only
-on the store, which is one of the things the next submission fixes.
+On the record since 0.2.0, and as it stands here since 1.1.0.
 
 ## Where the wording comes from
 
