@@ -10,9 +10,9 @@ submission.
 | --- | --- |
 | App ID | `6833662343` |
 | Bundle ID record | `TVTSP57476` (`de.rvdh.Pastry`, team `89S4HZY343`) |
-| State | `WAITING_FOR_REVIEW` since 2026-12-01 |
-| Review submission | `472f0599-47a5-4d15-969e-fca2a7fce1d3`, submitted 2026-12-01 |
-| Previous submissions | `e8374a51-5697-4e24-be56-bd630ecb04cf`, submitted 2026-11-19 and cancelled 2026-12-01 to resubmit with German; `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, submitted 2026-11-12 and rejected 2026-11-13 under Guideline 2.1 |
+| State | `WAITING_FOR_REVIEW` since 2026-12-27 |
+| Review submission | `3fc0eed0-9dcb-4b9a-a710-76f68c1a2b04`, submitted 2026-12-27 |
+| Previous submissions | `8a15fe95-07ad-4f7f-895d-65a565e27314` (1.0.0), submitted 2026-12-16 and cancelled 2026-12-27 for 1.1.0; `c8da8ea3-54bd-4206-ba68-6c3c1f7d0186`, `82c5dae8-7211-4e69-bac5-bd0ad485aaa9` and `472f0599-47a5-4d15-969e-fca2a7fce1d3`, submitted 2026-12-02 and 2026-12-01 (twice); `e8374a51-5697-4e24-be56-bd630ecb04cf`, submitted 2026-11-19 and cancelled 2026-12-01 to resubmit with German; `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, submitted 2026-11-12 and rejected 2026-11-13 under Guideline 2.1 |
 | Version record | `4b36da2c-8b65-4331-92db-22165befc675` — there is exactly one, reused and edited for each version rather than created afresh, which is why the id in the `review details-create` example below keeps working |
 
 ---
@@ -26,8 +26,8 @@ submission.
 | Bundle ID | `de.rvdh.Pastry` |
 | SKU | `pastry` |
 | Primary language | English (U.S.), with German alongside it — see [metadata-de.md](metadata-de.md) |
-| Version | `0.1.2` |
-| Build | `5`, attached |
+| Version | `1.1.0` |
+| Build | `18.1`, attached |
 | Release type | `AFTER_APPROVAL` — ships itself once review passes |
 | Price | Free, all territories, available in new territories |
 | Copyright | `2026 Ralph von der Heyden` |
@@ -99,14 +99,7 @@ out here. The description field accepts them, which is why it still uses them.
 Store renders the text verbatim, so it must not carry the hard wrapping this
 document uses.
 
-The Merge All bullet came out on 2026-12-01 with the feature. The record in
-App Store Connect still carries it, because the version on the record still
-has the feature — push this text with the first version that ships without
-it, not before.
-
-Likewise the window (**See all of it**) and the 1000 clippings: they belong to
-1.1.0, which is not submitted while 1.0.0 is in review. The screenshots go up
-with it too.
+On the record since 2026-12-27, with 1.1.0.
 
 ```
 Pastry remembers what you copy, so you can paste something from five minutes ago without going to find it again.
@@ -169,12 +162,11 @@ taking them, and a German system language is not needed for it.
 | Support URL | `https://pastry.saltybytes.de/support/` |
 | Privacy Policy URL | `https://pastry.saltybytes.de/privacy/` |
 
-**The record still has `pastry.rvdh.de` for all three.** The site moved with
-ralph/Pastry#43, while 0.2.1 was in review and its fields were locked, so the
-new URLs go in with the next version. Until then the old domain is redirected
-to the new one by [ralph/saltybytes-redirect](https://github.com/ralph/saltybytes-redirect),
+On the record since 2026-12-27, with 1.1.0; before that all three were on
+`pastry.rvdh.de`. The old domain is still redirected to the new one by
+[ralph/saltybytes-redirect](https://github.com/ralph/saltybytes-redirect),
 an app on Fly.io: it keeps the path, because `/support/` and `/privacy/` are
-what the record links to, and it answers HTTPS, which DNS Made Easy's own
+what the record linked to, and it answers HTTPS, which DNS Made Easy's own
 redirection cannot.
 `.github/workflows/site.yml` builds `site/` and publishes it to GitHub Pages,
 served over HTTPS at `pastry.saltybytes.de` — a DNS CNAME to `ralph.github.io`,
@@ -224,9 +216,11 @@ the device, and Pastry has no network code at all.
 
 Six, each 2880×1800 — one of the four sizes Apple accepts for Mac. They go to
 screenshot set `ff679f21-71fa-4cfc-94f2-991fbaad49b6` (`APP_DESKTOP`). The ones
-in [screenshots/](screenshots/) show 1.1.0 and are **not on the record yet**:
-they go up with that version. Shot 2 has not changed, and the English one is
-only on the record, not in the folder.
+in [screenshots/](screenshots/) show 1.1.0 and went on the record with it on
+2026-12-27. Shot 2 has not changed, and the English one is only on the record,
+not in the folder. So never upload the English folder with `--replace`: that
+deletes shot 2, and `asc screenshots download` returns a re-encoded copy, not
+the original.
 
 | Order | Shot | Headline |
 | --- | --- | --- |
@@ -417,7 +411,8 @@ up the reply and answer it.
 On the record: review detail `cf439c93-b18f-4052-81ce-a6439eb1d58a`, with the
 contact name, email and phone, and the notes from
 `docs/appstore/review-notes.txt` — which is where they live, so the document
-and the record cannot drift apart.
+and the record cannot drift apart. Apple takes at most 4,000 characters there,
+and the notes are close to it.
 
 **`demoAccountRequired` comes back `true`.** `asc review details-create`
 documents the flag as defaulting to false, and the created record said
