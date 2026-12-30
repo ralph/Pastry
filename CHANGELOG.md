@@ -3,6 +3,16 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## 1.1.1 — 2026-12-30
+
+Faster with long clippings. Nothing looks or works differently.
+
+- **Searching is several times faster** in the menu and in the window when
+  the clippings are plain text without accents or other special characters.
+- **Stepping through the history no longer stutters** at a clipping with very
+  long paragraphs: Pastry lays out only the lines you can see.
+- Lists of clippings in Cyrillic, Chinese or Japanese appear faster.
+
 ## 1.1.0 — 2026-12-27
 
 Room for a longer history, and a window to look at it.
