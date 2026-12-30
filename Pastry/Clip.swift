@@ -77,6 +77,7 @@ struct Clip: Equatable, Identifiable, Sendable {
         var collapsed = ""
         collapsed.reserveCapacity(limit + 1)
         var pendingSpace = false
+        var enoughBytes = limit + 1
 
         for character in text {
             if character.isWhitespace {
@@ -93,8 +94,13 @@ struct Clip: Equatable, Identifiable, Sendable {
             // Counted on the string itself, never on an append tally: a
             // combining mark can join the character before it, so appends and
             // grapheme clusters are not one to one. Counting walks the string,
-            // so only once it has the bytes for that many characters.
-            if collapsed.utf8.count > limit, collapsed.count > limit { break }
+            // so not again before enough bytes have come in for the characters
+            // that were missing the last time.
+            if collapsed.utf8.count >= enoughBytes {
+                let missing = limit + 1 - collapsed.count
+                if missing <= 0 { break }
+                enoughBytes = collapsed.utf8.count + missing
+            }
         }
 
         guard collapsed.count > limit else { return collapsed }
