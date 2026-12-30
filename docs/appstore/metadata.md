@@ -10,9 +10,9 @@ submission.
 | --- | --- |
 | App ID | `6833662343` |
 | Bundle ID record | `TVTSP57476` (`de.rvdh.Pastry`, team `89S4HZY343`) |
-| State | `WAITING_FOR_REVIEW` since 2026-12-27 |
-| Review submission | `3fc0eed0-9dcb-4b9a-a710-76f68c1a2b04`, submitted 2026-12-27 |
-| Previous submissions | `8a15fe95-07ad-4f7f-895d-65a565e27314` (1.0.0), submitted 2026-12-16 and cancelled 2026-12-27 for 1.1.0; `c8da8ea3-54bd-4206-ba68-6c3c1f7d0186`, `82c5dae8-7211-4e69-bac5-bd0ad485aaa9` and `472f0599-47a5-4d15-969e-fca2a7fce1d3`, submitted 2026-12-02 and 2026-12-01 (twice); `e8374a51-5697-4e24-be56-bd630ecb04cf`, submitted 2026-11-19 and cancelled 2026-12-01 to resubmit with German; `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, submitted 2026-11-12 and rejected 2026-11-13 under Guideline 2.1 |
+| State | `WAITING_FOR_REVIEW` since 2026-12-30 |
+| Review submission | `26c9bbe3-7bef-4db9-995c-259d1ee52707`, submitted 2026-12-30 |
+| Previous submissions | `3fc0eed0-9dcb-4b9a-a710-76f68c1a2b04` (1.1.0), submitted 2026-12-27 and cancelled 2026-12-30 for 1.1.1; `8a15fe95-07ad-4f7f-895d-65a565e27314` (1.0.0), submitted 2026-12-16 and cancelled 2026-12-27 for 1.1.0; `c8da8ea3-54bd-4206-ba68-6c3c1f7d0186`, `82c5dae8-7211-4e69-bac5-bd0ad485aaa9` and `472f0599-47a5-4d15-969e-fca2a7fce1d3`, submitted 2026-12-02 and 2026-12-01 (twice); `e8374a51-5697-4e24-be56-bd630ecb04cf`, submitted 2026-11-19 and cancelled 2026-12-01 to resubmit with German; `ffeaf8c8-db9e-419d-8dc5-e170654ed04c`, submitted 2026-11-12 and rejected 2026-11-13 under Guideline 2.1 |
 | Version record | `4b36da2c-8b65-4331-92db-22165befc675` — there is exactly one, reused and edited for each version rather than created afresh, which is why the id in the `review details-create` example below keeps working |
 
 ---
@@ -26,8 +26,8 @@ submission.
 | Bundle ID | `de.rvdh.Pastry` |
 | SKU | `pastry` |
 | Primary language | English (U.S.), with German alongside it — see [metadata-de.md](metadata-de.md) |
-| Version | `1.1.0` |
-| Build | `18.1`, attached |
+| Version | `1.1.1` |
+| Build | `21.1`, attached; the one the tag `v1.1.1` uploaded |
 | Release type | `AFTER_APPROVAL` — ships itself once review passes |
 | Price | Free, all territories, available in new territories |
 | Copyright | `2026 Ralph von der Heyden` |
