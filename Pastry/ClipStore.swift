@@ -53,11 +53,12 @@ final class ClipStore {
     /// words past the forty characters a row can show.
     func search(_ query: String, limit: Int) -> [Clip] {
         guard !query.isEmpty else { return Array(clips.prefix(limit)) }
+        let search = TextSearch(query, .ignoringCase)
         // By hand, because a lazy filter would look at the clips twice: once
         // to find where the limit falls and once to collect them.
         var matches: [Clip] = []
         for clip in clips where matches.count < limit {
-            if clip.text.localizedCaseInsensitiveContains(query) { matches.append(clip) }
+            if search.matches(clip.text) { matches.append(clip) }
         }
         return matches
     }
