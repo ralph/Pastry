@@ -61,6 +61,16 @@ struct ClipTests {
         #expect(!display.hasSuffix("…"))
     }
 
+    @Test("cuts at the limit however many bytes a character has", arguments: ["я", "字", "e\u{0301}", "👨‍👩‍👧"])
+    func limitCountsCharacters(character: String) {
+        let fitting = String(repeating: character, count: Clip.displayLength)
+        #expect(Clip.fixture(fitting).displayText == fitting)
+        #expect(
+            Clip.fixture(fitting + character).displayText
+                == String(repeating: character, count: Clip.displayLength - 1) + "…"
+        )
+    }
+
     @Test("renders whitespace-only text as empty")
     func whitespaceOnly() {
         #expect(Clip.fixture(" \n\t ").displayText.isEmpty)
