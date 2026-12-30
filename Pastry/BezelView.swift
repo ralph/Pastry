@@ -42,13 +42,30 @@ struct BezelView: View {
     }
 
     private var text: some View {
-        ScrollView {
-            Text(clip?.previewText ?? Strings.bezelClipEmpty.text)
-                .font(.system(.body, design: .monospaced))
-                .foregroundStyle(clip == nil ? .secondary : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let text = clip?.previewText ?? Strings.bezelClipEmpty.text
+        return ScrollView {
+            // A line at a time, because a `Text` works out its line breaks
+            // from end to end, and only a dozen lines are on screen.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                let lines = Self.lines(of: text)
+                ForEach(lines.indices, id: \.self) { index in
+                    // Without a character it would have no height.
+                    Text(lines[index].isEmpty ? " " : lines[index])
+                }
+            }
+            .font(.system(.body, design: .monospaced))
+            .foregroundStyle(clip == nil ? .secondary : .primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // To VoiceOver it stays the one text it is.
+            .accessibilityRepresentation { Text(text) }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    /// Split wherever `Text` starts a new line by itself. Internal for the
+    /// tests.
+    static func lines(of text: String) -> [Substring] {
+        text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }
     }
 
     @ViewBuilder
