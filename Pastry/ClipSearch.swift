@@ -4,19 +4,17 @@ import Foundation
 /// the application it was copied from, in any order. "terminal curl" finds
 /// the curl commands copied from Terminal.
 struct ClipSearch: Sendable {
-    private let words: [Substring]
+    private let words: [TextSearch]
 
     /// Nil when there is nothing to look for.
     init?(_ query: String) {
-        words = query.split(whereSeparator: \.isWhitespace)
+        words = query.split(whereSeparator: \.isWhitespace).map { TextSearch($0, .standard) }
         if words.isEmpty { return nil }
     }
 
     func matches(_ clip: Clip) -> Bool {
         words.allSatisfy { word in
-            // Ignores case and accents, as every search on the Mac does.
-            clip.appName?.localizedStandardContains(word) == true
-                || clip.text.localizedStandardContains(word)
+            clip.appName.map(word.matches) == true || word.matches(clip.text)
         }
     }
 
