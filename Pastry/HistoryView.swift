@@ -186,7 +186,7 @@ private struct ClipHeader: View {
 /// What the main menu offers while the window is open.
 struct HistoryCommands: Commands {
     let model: HistoryModel
-    let openSettings: () -> Void
+    let openSettings: (PreferencesTabs.Tab?) -> Void
     let quit: () -> Void
 
     var body: some Commands {
@@ -195,7 +195,8 @@ struct HistoryCommands: Commands {
         }
         // SwiftUI's own would open the empty scene `PastryApp` has to have.
         CommandGroup(replacing: .appSettings) {
-            Button(Strings.menuSettings.text, action: openSettings).keyboardShortcut(",")
+            Button(Strings.menuSettings.text) { openSettings(nil) }.keyboardShortcut(",")
+            Button { openSettings(.commandLine) } label: { CommandLineToolView.menuTitle }
         }
         CommandGroup(replacing: .appTermination) {
             Button(Strings.menuQuit.text, action: quit).keyboardShortcut("q")

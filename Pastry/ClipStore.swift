@@ -119,6 +119,14 @@ final class ClipStore {
         onChange?()
     }
 
+    /// Removes several at once, so that they are written, and announced, once.
+    func remove(_ ids: Set<Clip.ID>) {
+        let kept = clips.filter { !ids.contains($0.id) }
+        guard kept.count < clips.count else { return }
+        clips = kept
+        onChange?()
+    }
+
     /// Moves a clip already in the history to the top, keeping its source app
     /// and date.
     ///

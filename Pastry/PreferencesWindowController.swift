@@ -13,6 +13,7 @@ import SwiftUI
 final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private let preferences: Preferences
+    let tabs = PreferencesTabs()
 
     private static let frameName = NSWindow.FrameAutosaveName("PastrySettings")
 
@@ -32,7 +33,9 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         preferences.refreshLoginItemState()
     }
 
-    func show() {
+    /// - Parameter tab: the one to show, or nil for the one shown last.
+    func show(_ tab: PreferencesTabs.Tab? = nil) {
+        if let tab { tabs.selected = tab }
         let window = self.window ?? makeWindow()
         self.window = window
 
@@ -61,7 +64,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         window.title = Strings.settingsWindowTitle.text
         window.delegate = self
         window.contentViewController = NSHostingController(
-            rootView: PreferencesView(preferences: preferences)
+            rootView: PreferencesView(preferences: preferences, tabs: tabs)
         )
         window.setContentSize(window.contentViewController?.view.fittingSize ?? .zero)
         // Where the user put it last, falling back to the middle of the

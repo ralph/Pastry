@@ -1,0 +1,41 @@
+import Foundation
+
+/// Puts the `pastry` command where the shell finds it.
+nonisolated enum CommandLineTool {
+    static let name = "pastry"
+
+    /// The script in the app that the command links to.
+    static let script = Bundle.main.url(forResource: name, withExtension: nil)
+
+    enum InstallError: Error, Equatable {
+        /// The folder has a file with this name that isn't a link to this app.
+        case nameTaken
+        case notWritable
+    }
+
+    /// Links to `script` from `folder`, which the user chose. Replaces an earlier link to the app, but nothing else.
+    static func install(in folder: URL, script: URL) throws(InstallError) {
+        let files = FileManager.default
+        let link = folder.appending(path: name, directoryHint: .notDirectory)
+        let path = link.path(percentEncoded: false)
+        if (try? files.attributesOfItem(atPath: path)) != nil {
+            guard let destination = try? files.destinationOfSymbolicLink(atPath: path),
+                  destination.split(separator: "/").suffix(4) == script.path(percentEncoded: false).split(separator: "/").suffix(4)
+            else { throw .nameTaken }
+            guard (try? files.removeItem(at: link)) != nil else { throw .notWritable }
+        }
+        guard (try? files.createSymbolicLink(at: link, withDestinationURL: script)) != nil else { throw .notWritable }
+    }
+
+    /// For the terminal: links to `script` from a folder every shell searches, which takes an administrator. Without
+    /// `-f`, so it fails if there is a file with this name already.
+    static func installCommand(script: String) -> String {
+        "sudo mkdir -p /usr/local/bin && sudo ln -ns \(quoted(script)) /usr/local/bin/\(name)"
+    }
+
+    /// For a shell, with quotation marks only if it needs them.
+    static func quoted(_ text: String) -> String {
+        if text.wholeMatch(of: #/[A-Za-z0-9/._-]+/#) != nil { return text }
+        return "'" + text.replacing("'", with: #"'\''"#) + "'"
+    }
+}

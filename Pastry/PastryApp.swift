@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main
+/// Started by `Launcher`, which has the `@main`.
 struct PastryApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
@@ -11,7 +11,7 @@ struct PastryApp: App {
         .commands {
             HistoryCommands(
                 model: appDelegate.historyModel,
-                openSettings: { [appDelegate] in appDelegate.showPreferences() },
+                openSettings: { [appDelegate] in appDelegate.showPreferences($0) },
                 quit: { [appDelegate] in appDelegate.quitQuestion.quit() }
             )
         }

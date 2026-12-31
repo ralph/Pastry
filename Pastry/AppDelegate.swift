@@ -1,3 +1,4 @@
+import AppIntents
 import AppKit
 
 /// Owns the menu-bar status item and the clipboard capture pipeline.
@@ -14,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenu?
     let store = ClipStore()
     let historyModel: HistoryModel
+    private let clippingActions: ClippingActions
     private let historyWindow: HistoryWindowController
     private var clipboardCorrection: ClipboardCorrection?
     private let history = HistoryDatabase()
@@ -51,7 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     override init() {
         historyModel = HistoryModel(store: store)
         historyWindow = HistoryWindowController(model: historyModel)
+        let clippingActions = ClippingActions(store: store)
+        self.clippingActions = clippingActions
         super.init()
+        // Here, because macOS can start Pastry only to run an action.
+        AppDependencyManager.shared.add(dependency: clippingActions)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -115,8 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func showPreferences() {
-        preferencesWindow?.show()
+    /// - Parameter tab: the one to show, or nil for the one shown last.
+    func showPreferences(_ tab: PreferencesTabs.Tab? = nil) {
+        preferencesWindow?.show(tab)
     }
 
     private func installStatusItem(displayCount: Int) {
@@ -158,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             history.save(store.clips)
             historyModel.historyChanged()
         }
+        clippingActions.historyRestored()
         Log.clipboard.info("restored \(self.store.count) clips from disk")
     }
 

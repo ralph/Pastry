@@ -38,6 +38,7 @@ final class Preferences {
     private var storedLaunchAtLogin: Bool
     private var storedHotKey: HotKeyCombination
     private var storedPastesImmediately: Bool
+    private var storedAllowsCommandLine: Bool
 
     var rememberCount: Int {
         get { storedRememberCount }
@@ -67,6 +68,21 @@ final class Preferences {
             guard newValue != storedPastesImmediately else { return }
             storedPastesImmediately = newValue
             defaults.set(newValue, forKey: Key.pastesImmediately)
+        }
+    }
+
+    /// Whether the `pastry` command may read the history.
+    ///
+    /// Off until the user turns it on: a history can hold passwords, and the
+    /// command is open to every program the user runs. Announces nothing,
+    /// because the command is a process of its own and reads the stored
+    /// value; see `CommandLineAccess`.
+    var allowsCommandLine: Bool {
+        get { storedAllowsCommandLine }
+        set {
+            guard newValue != storedAllowsCommandLine else { return }
+            storedAllowsCommandLine = newValue
+            defaults.set(newValue, forKey: CommandLineAccess.key)
         }
     }
 
@@ -144,6 +160,7 @@ final class Preferences {
         loginItemNeedsApproval = loginItem.needsApproval
         storedHotKey = HotKeyCombination(defaults: defaults) ?? .commandShiftV
         storedPastesImmediately = defaults.bool(forKey: Key.pastesImmediately)
+        storedAllowsCommandLine = defaults.bool(forKey: CommandLineAccess.key)
     }
 
     /// Records that Carbon refused the combination, and puts back the one

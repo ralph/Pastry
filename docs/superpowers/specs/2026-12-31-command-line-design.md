@@ -55,7 +55,7 @@ is off the command says where it is.
 
 - `--help` and `--version` work without it.
 - The switch is read from the stored settings only. `UserDefaults` also takes
-  values from a process's arguments, so `-allowsCommandLineAccess YES` would
+  values from a process's arguments, so `-allowsCommandLine YES` would
   otherwise be enough to get in.
 - It is no protection in the version from GitHub, which has no sandbox: there,
   any program of the user can read the file directly, as before.

@@ -70,6 +70,23 @@ final class HistoryDatabase {
         }
     }
 
+    /// What a file holds, newest first, for the `pastry` command: it runs
+    /// beside the app, which owns the file, and must leave it as it is.
+    static func clips(in url: URL) throws -> [Clip] {
+        // Nothing has been copied yet.
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return [] }
+        let connection = try SQLiteConnection(url: url, isReadOnly: true)
+        switch try version(of: connection) {
+        case 0: return []
+        case schemaVersion: return try read(from: connection).map(\.clip)
+        case let version: throw UnknownVersion(version: version)
+        }
+    }
+
+    private static func version(of connection: SQLiteConnection) throws -> Int {
+        try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
+    }
+
     private func noteDamage(_ error: SQLiteError) {
         Log.clipboard.error("the history is damaged, starting a new file: \(error.code)")
         connection = nil
@@ -138,7 +155,7 @@ final class HistoryDatabase {
 
         // First, because the settings below already write to a file that is
         // in another journal mode.
-        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
+        let version = try Self.version(of: connection)
         guard version == 0 || version == Self.schemaVersion else {
             throw UnknownVersion(version: version)
         }
@@ -151,7 +168,7 @@ final class HistoryDatabase {
         // Nor should SQLite put any of it into a temporary file elsewhere.
         try connection.run("PRAGMA temp_store = MEMORY")
 
-        let rows = try version == 0 ? create(in: connection) : read(from: connection)
+        let rows = try version == 0 ? create(in: connection) : Self.read(from: connection)
 
         // The clips are committed by now, on this launch or an earlier one.
         legacy.delete()
@@ -202,7 +219,7 @@ final class HistoryDatabase {
         return rows
     }
 
-    private func read(from connection: SQLiteConnection) throws -> [Row] {
+    private static func read(from connection: SQLiteConnection) throws -> [Row] {
         // Sorted here, because SQLite would carry the whole text along.
         try connection.rows(
             "SELECT id, text, appName, appBundleURL, date, rank FROM clip"

@@ -26,10 +26,11 @@ final class SQLiteConnection {
 
     /// Opens an existing file. Creating it is the caller's business, because
     /// its permissions are.
-    init(url: URL) throws {
+    init(url: URL, isReadOnly: Bool = false) throws {
         var handle: OpaquePointer?
         let code = sqlite3_open_v2(
-            url.path(percentEncoded: false), &handle, SQLITE_OPEN_READWRITE, nil
+            url.path(percentEncoded: false), &handle,
+            isReadOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE, nil
         )
         guard code == SQLITE_OK, let handle else {
             // SQLite hands back a connection even when opening it failed.
@@ -38,7 +39,7 @@ final class SQLiteConnection {
         }
         self.handle = handle
         // Another copy of Pastry, on its way out during an update, may be
-        // writing its last change. That takes milliseconds; without this it
+        // writing its last change, or the `pastry` command reading. That takes milliseconds; without this it
         // is an error at once.
         sqlite3_busy_timeout(handle, 500)
     }

@@ -81,6 +81,18 @@ struct PreferencesWindowControllerTests {
         controller.window?.close()
     }
 
+    @Test("opens on the tab it is asked for, and otherwise stays on the last")
+    func opensOnATab() {
+        let controller = makeController()
+        controller.show()
+        #expect(controller.tabs.selected == .general)
+        controller.show(.commandLine)
+        #expect(controller.tabs.selected == .commandLine)
+        controller.show()
+        #expect(controller.tabs.selected == .commandLine)
+        controller.window?.close()
+    }
+
     /// An empty window would mean the hosting controller never took.
     @Test("fills the window with its content")
     func hasContent() {

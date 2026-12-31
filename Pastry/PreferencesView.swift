@@ -1,15 +1,30 @@
 import SwiftUI
 
+/// Which tab the Preferences window shows, for a menu item that leads to one.
+@MainActor
+@Observable
+final class PreferencesTabs {
+    enum Tab { case general, hotKeys, commandLine }
+
+    var selected = Tab.general
+}
+
 /// The Preferences window's content.
 struct PreferencesView: View {
     @Bindable var preferences: Preferences
+    @Bindable var tabs: PreferencesTabs
 
     var body: some View {
-        TabView {
+        TabView(selection: $tabs.selected) {
             GeneralSettingsView(preferences: preferences)
                 .tabItem { Label(Strings.settingsTabGeneral.text, systemImage: "gearshape") }
+                .tag(PreferencesTabs.Tab.general)
             HotKeysSettingsView(preferences: preferences)
                 .tabItem { Label(Strings.settingsTabHotKeys.text, systemImage: "keyboard") }
+                .tag(PreferencesTabs.Tab.hotKeys)
+            CommandLineToolView(preferences: preferences)
+                .tabItem { Label { CommandLineToolView.title } icon: { Image(systemName: "terminal") } }
+                .tag(PreferencesTabs.Tab.commandLine)
         }
         .padding(20)
         .frame(width: 440)
