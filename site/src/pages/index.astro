@@ -24,7 +24,7 @@ const features = [
 <Base
   home
   title="Pastry — clipboard history for macOS"
-  description="Pastry remembers what you copy and gives it back with a keystroke. A menu-bar clipboard manager for macOS. Free, open source, and it sends nothing anywhere."
+  description="Pastry remembers what you copy and gives it back with a keystroke. A menu-bar clipboard manager for macOS. Free, open source, with a command line tool, and it sends nothing anywhere."
 >
   <script is:inline slot="head">
     // Hide what the hero draws in ([data-intro]) until motion.ts has set its start, so the end state does not
@@ -114,6 +114,24 @@ const features = [
           <p class="text-base text-muted" set:html={f.body} />
         </div>
       ))}
+    </div>
+  </section>
+
+  <section id="command-line" class="border-t border-line bg-surface" aria-labelledby="h-cli">
+    <div class:list={['wrap', band, split, 'md:grid-cols-[9fr_11fr]']}>
+      <div>
+        <p class="eyebrow mb-3">Command line and Shortcuts</p>
+        <h2 id="h-cli" class={h2sm}>Ask for it in the terminal.</h2>
+        <p class="mt-4 text-[19px] text-muted">
+          The command <code>pastry</code> finds and prints what you copied earlier, for you and for assistants such as
+          Claude. It only reads, and only once you allow it. In the Shortcuts app, Pastry's actions find and delete
+          clippings.
+        </p>
+        <p class="mt-4 text-lg"><a href="/command-line/">How to set it up</a></p>
+      </div>
+      <pre class="overflow-x-auto rounded-[22px] bg-bezel px-6 py-5 font-mono text-[13px] leading-loose text-on-band"><code>{`$ pastry search terminal curl
+ 4  2026-12-30 14:05  Terminal          curl -s example.com
+$ pastry show 4 | pbcopy`}</code></pre>
     </div>
   </section>
 

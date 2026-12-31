@@ -19,6 +19,14 @@ import Base from '../../layouts/Base.astro';
     <p>The contents of your clipboard never reach the system log. Pastry logs only sizes, source application names,
     and outcomes.</p>
 
+    <h2>The command line tool and Shortcuts</h2>
+    <p>From version 1.2 on, the command <code>pastry</code> can print your history in the terminal. It is off until
+    you turn it on in Settings › Command Line Tool, because once it is on, every program you run can read your
+    clippings with it, including any passwords among them. What such a program does with them is up to that program:
+    an assistant, for example, may send what it reads to its maker's servers.</p>
+    <p>Pastry's actions in the Shortcuts app hand clippings to the shortcuts you make or run. Those decide what
+    happens to them.</p>
+
     <h2>What Pastry asks macOS for</h2>
     <dl>
       <div>
@@ -51,6 +59,6 @@ import Base from '../../layouts/Base.astro';
     <h2>Changes and contact</h2>
     <p>If this ever changes, it changes in public: the policy lives in the <a href="https://github.com/ralph/Pastry">repository</a> with the rest of the source, and its history is the
     commit log. Questions go to <a href="https://github.com/ralph/Pastry/issues">GitHub issues</a>.</p>
-    <p class="fineprint">Last updated 26 December 2026.</p>
+    <p class="fineprint">Last updated 31 December 2026.</p>
   </article>
 </Base>

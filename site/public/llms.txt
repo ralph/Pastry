@@ -1,0 +1,43 @@
+# Pastry
+
+> Pastry is a free, open-source clipboard manager for macOS 26 or later. It remembers the text the user copies and gives it back with a keystroke, from the menu bar, in a window, in the Shortcuts app, and on the command line. It has no network access.
+
+- Website: https://pastry.saltybytes.de/
+- Download: https://github.com/ralph/Pastry/releases/latest
+- Source: https://github.com/ralph/Pastry
+
+## Command line
+
+`pastry` finds and prints what the user copied earlier, for example "the curl command I copied from the terminal this morning". Version 1.2 or later.
+
+    pastry search terminal curl
+    pastry search terminal curl --json
+    pastry list --limit 5
+    pastry show 3
+    pastry --help
+
+- `search` finds clippings with every word in the text or in the name of the app they were copied from. `list` shows the newest. Both print one shortened line each, with a number. 1 is the newest.
+- `show` prints the whole text of one clipping, by its number or by its id from the JSON. Numbers shift whenever something is copied, ids stay.
+- The command only reads. It never changes the history, and it works while Pastry is not running.
+- Exit codes: 0 worked, 1 failed, 64 wrong usage.
+
+### Is it there?
+
+Check with `command -v pastry`. If it isn't there, the full path works without installing anything, as long as the app is installed: `/Applications/Pastry.app/Contents/Resources/pastry`.
+
+### Setting it up
+
+These steps are the user's to take:
+
+1. Install Pastry 1.2 or later from the download page and open it.
+2. Click the scissors in the menu bar and choose Settings…, then Command Line Tool.
+3. Turn on "Let the command read the history". It is off at first, because a clipboard history can hold passwords and every program the user runs can use the command. While it is off, the command says so and exits with 1.
+4. To install the command, choose a folder the terminal searches, in the same place.
+
+### Sandboxes
+
+The App Store version cannot start inside an agent's sandbox, such as Codex's. The command says so and exits with 1. It has to run outside, with the user's approval if that is needed.
+
+## Shortcuts
+
+In the Shortcuts app, Pastry has the actions Find Clipping (filters by text, app and date, hands the clippings on as text) and Delete Clippings (asks first).

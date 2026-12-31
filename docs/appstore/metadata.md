@@ -495,3 +495,18 @@ asc versions update --version-id 4b36da2c-8b65-4331-92db-22165befc675 \
 Screenshots and App Privacy are done. The `privacy.publish_state.unverified`
 line `asc validate` prints alongside these is an info note about the public
 API's blind spot, not an outstanding task.
+
+## For 1.2.0, not on the record yet
+
+A paragraph for the description, before QUIET BY DESIGN:
+
+```
+IN THE TERMINAL AND IN SHORTCUTS
+
+The command pastry finds and prints what you copied, for you and for assistants such as Claude. It never changes your history, and it is off until you turn it on in Settings › Command Line Tool. In the Shortcuts app, Pastry finds clippings by text, app or date, and deletes them.
+```
+
+The German one is in [metadata-de.md](metadata-de.md). The review notes need
+two sentences: where the switch for the command is, and that installing the
+command uses the user-selected folder, so the entitlement now has a second
+use.

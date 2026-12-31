@@ -233,3 +233,13 @@ what makes that shot work is that it leaves about half the list standing.
   true when written and is not now; `review-notes.txt` says so correctly.
 - **The age rating, categories, price and privacy answers are app-level**, not
   per-locale, so nothing there changes.
+
+## For 1.2.0, not on the record yet
+
+A paragraph for the description, before the one on privacy:
+
+```
+IM TERMINAL UND IN KURZBEFEHLE
+
+Der Befehl pastry findet und zeigt, was du kopiert hast, für dich und für Assistenten wie Claude. Deinen Verlauf ändert er nie, und er ist aus, bis du ihn unter Einstellungen › Kommandozeilentool einschaltest. In der App Kurzbefehle findet Pastry Einträge nach Text, App oder Datum und löscht sie.
+```
