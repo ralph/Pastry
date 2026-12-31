@@ -33,22 +33,18 @@ nonisolated struct Terminal {
         encoder.dateEncodingStrategy = .iso8601
         if isInteractive { encoder.outputFormatting.insert(.prettyPrinted) }
         guard let data = try? encoder.encode(value) else { return false }
-        return print(String(decoding: data, as: UTF8.self))
+        let text = String(decoding: data, as: UTF8.self)
+        return print(isInteractive ? Self.escapingControls(text) : text)
     }
-}
 
-/// Ctrl-C, `kill` and a closed terminal window cancel the command's task instead of ending the process at once, so
-/// the command can finish what it is writing.
-@MainActor enum Interruption {
-    private static var sources: [any DispatchSourceSignal] = []
-
-    static func cancels(_ command: Task<Int32, Never>) {
-        for number in [SIGINT, SIGTERM, SIGHUP] {
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { command.cancel() }
-            source.resume()
-            sources.append(source)
+    /// JSON escapes the control characters below the space itself, but not these. Terminals obey some of them.
+    private static func escapingControls(_ json: String) -> String {
+        json.unicodeScalars.reduce(into: "") { result, scalar in
+            if (0x7F...0x9F).contains(scalar.value) {
+                result += "\\u00" + String(scalar.value, radix: 16)
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
         }
     }
 }

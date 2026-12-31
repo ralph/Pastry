@@ -52,11 +52,13 @@ import Foundation
       pastry list [--limit <n>] [--json]            The newest clippings.
       pastry search <word>... [--limit <n>] [--json]
                                                     Those with all the words in the text or the app's name.
-      pastry show <number|id> [--json]              The whole text of a clipping, unchanged.
+      pastry show <number|id> [--json]              The whole text of a clipping.
       pastry --help | --version
 
     1 is the newest clipping. The numbers shift with every copy; the ids in the JSON stay.
     To copy a clipping again: pastry show 3 | pbcopy
+    Texts are unchanged in the JSON, and when show writes to a file or a program. In a terminal window,
+    control characters are left out.
 
     Options:
       --limit <n>  Show at most this many. Default: \(defaultLimit).
@@ -75,7 +77,7 @@ import Foundation
     enum Command: Equatable {
         case help, version
         case list(limit: Int)
-        case search(String, limit: Int)
+        case search(ClipSearch, limit: Int)
         case show(HistoryReader.Reference)
     }
 
@@ -94,10 +96,9 @@ import Foundation
                 terminal.print("pastry \(info?["CFBundleShortVersionString"] ?? "") (\(info?["CFBundleVersion"] ?? ""))")
                 return EXIT_SUCCESS
             case .list(let limit):
-                return print(try reader.all(), limit: limit, isJSON: isJSON, to: terminal)
-            case .search(let query, let limit):
-                guard let search = ClipSearch(query) else { throw UsageError(message: "Name at least one word.") }
-                return print(try await reader.entries(matching: search), limit: limit, isJSON: isJSON, to: terminal)
+                return print(try reader.newest(limit), isJSON: isJSON, to: terminal)
+            case .search(let search, let limit):
+                return print(try await reader.entries(matching: search, limit: limit), isJSON: isJSON, to: terminal)
             case .show(let reference):
                 return print(try reader.entry(reference), isJSON: isJSON, to: terminal)
             }
@@ -161,9 +162,10 @@ import Foundation
             guard words.isEmpty else { throw UsageError(message: "list takes no words. Did you mean search?") }
             return .list(limit: limit ?? defaultLimit)
         case "search":
-            let query = words.joined(separator: " ")
-            guard !Clip.isBlank(query) else { throw UsageError(message: "Name at least one word.") }
-            return .search(query, limit: limit ?? defaultLimit)
+            guard let search = ClipSearch(words.joined(separator: " ")) else {
+                throw UsageError(message: "Name at least one word.")
+            }
+            return .search(search, limit: limit ?? defaultLimit)
         default:
             guard limit == nil else { throw UsageError(message: "show takes no --limit.") }
             guard words.count == 1 else { throw UsageError(message: "Name one clipping, by its number or id.") }
@@ -182,31 +184,28 @@ import Foundation
 
     // MARK: - Output
 
-    private static func print(
-        _ entries: [HistoryReader.Entry], limit: Int, isJSON: Bool, to terminal: Terminal
-    ) -> Int32 {
-        if Task.isCancelled { return 130 }
-        let shown = entries.prefix(limit)
+    private static func print(_ excerpt: HistoryReader.Excerpt, isJSON: Bool, to terminal: Terminal) -> Int32 {
+        let entries = excerpt.entries
         if isJSON {
-            let clippings = shown.map { entry in
+            let clippings = entries.map { entry in
                 Summary(
                     number: entry.number, id: entry.clip.id.uuidString, app: entry.clip.appName, date: entry.clip.date,
                     preview: entry.clip.singleLine(limit: 200), bytes: entry.clip.text.utf8.count
                 )
             }
-            return terminal.print(json: ListReport(total: entries.count, clippings: clippings)) ? EXIT_SUCCESS : 130
+            return terminal.print(json: ListReport(total: excerpt.total, clippings: clippings)) ? EXIT_SUCCESS : 130
         }
 
         // The numbers rise, so the last is the widest.
-        let width = String(shown.last?.number ?? 0).count
-        for entry in shown {
+        let width = String(entries.last?.number ?? 0).count
+        for entry in entries {
             guard terminal.print(line(for: entry, numberWidth: width)) else { return 130 }
         }
         if terminal.isInteractive {
             if entries.isEmpty {
                 terminal.print("No clippings.")
-            } else if shown.count < entries.count {
-                terminal.print("\(shown.count) of \(entries.count). See more with --limit.")
+            } else if entries.count < excerpt.total {
+                terminal.print("\(entries.count) of \(excerpt.total). See more with --limit.")
             }
         }
         return EXIT_SUCCESS
@@ -220,9 +219,11 @@ import Foundation
             )
             return terminal.print(json: ShowReport(clipping: clipping)) ? EXIT_SUCCESS : 130
         }
-        // As it is, so that `| pbcopy` gives back the same text. Only in a window would the prompt follow it.
-        let needsBreak = terminal.isInteractive && !clip.text.hasSuffix("\n")
-        return terminal.write(needsBreak ? clip.text + "\n" : clip.text) ? EXIT_SUCCESS : 130
+        // As it is, so that `| pbcopy` gives back the same text.
+        guard terminal.isInteractive else { return terminal.write(clip.text) ? EXIT_SUCCESS : 130 }
+        let text = harmless(clip.text, keeping: ["\n", "\t"])
+        // Or the prompt would follow it.
+        return terminal.write(text.hasSuffix("\n") ? text : text + "\n") ? EXIT_SUCCESS : 130
     }
 
     static func line(for entry: HistoryReader.Entry, numberWidth: Int) -> String {
@@ -242,9 +243,15 @@ import Foundation
         timeZone: .current, calendar: Calendar(identifier: .gregorian)
     )
 
-    /// On one line and without control characters: a clipping can hold sequences that change the terminal.
+    /// On one line.
     private static func printable(_ text: String, limit: Int) -> String {
-        let line = Clip(text: text, source: nil, date: .now).singleLine(limit: limit)
-        return String(String.UnicodeScalarView(line.unicodeScalars.filter { $0.properties.generalCategory != .control }))
+        harmless(text.singleLine(limit: limit))
+    }
+
+    /// Without control characters: a clipping can hold sequences that change the terminal, or its clipboard.
+    private static func harmless(_ text: String, keeping kept: Set<Unicode.Scalar> = []) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter {
+            $0.properties.generalCategory != .control || kept.contains($0)
+        }))
     }
 }

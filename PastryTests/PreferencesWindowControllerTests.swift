@@ -8,7 +8,7 @@ struct PreferencesWindowControllerTests {
     private func makeController() -> PreferencesWindowController {
         PreferencesWindowController(
             preferences: Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem())
-        )
+        ) { _ in }
     }
 
     /// Nothing is built until it is asked for: an agent app that opened a
@@ -52,7 +52,7 @@ struct PreferencesWindowControllerTests {
     func refreshesOnBecomingKey() {
         let item = FakeLoginItem()
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: item)
-        let controller = PreferencesWindowController(preferences: preferences)
+        let controller = PreferencesWindowController(preferences: preferences) { _ in }
         controller.show()
         #expect(!preferences.launchAtLogin)
 
@@ -98,14 +98,28 @@ struct PreferencesWindowControllerTests {
         let controller = makeController()
         controller.show()
         let window = try #require(controller.window)
+        let visible = try #require(window.screen).visibleFrame
+        window.setFrameTopLeftPoint(CGPoint(x: visible.minX, y: visible.maxY))
         let before = window.frame
         controller.show(.commandLine)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(window.frame.height > before.height)
+        #expect(await until { window.frame.height > before.height })
         #expect(window.frame.maxY == before.maxY)
         controller.show(.hotKeys)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(window.frame == before)
+        #expect(await until { window.frame == before })
+        window.close()
+    }
+
+    @Test("does not grow below the screen")
+    func staysOnTheScreen() async throws {
+        let controller = makeController()
+        controller.show()
+        let window = try #require(controller.window)
+        let visible = try #require(window.screen).visibleFrame
+        window.setFrameOrigin(visible.origin)
+        let height = window.frame.height
+        controller.show(.commandLine)
+        #expect(await until { window.frame.height > height })
+        #expect(window.frame.minY == visible.minY)
         window.close()
     }
 

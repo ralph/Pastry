@@ -13,12 +13,15 @@ import SwiftUI
 final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private let preferences: Preferences
+    private let copy: (String) async -> Void
     let tabs = PreferencesTabs()
 
     private static let frameName = NSWindow.FrameAutosaveName("PastrySettings")
 
-    init(preferences: Preferences) {
+    /// - Parameter copy: puts a text on the clipboard.
+    init(preferences: Preferences, copy: @escaping (String) async -> Void) {
         self.preferences = preferences
+        self.copy = copy
         super.init()
     }
 
@@ -63,19 +66,19 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         )
         window.title = Strings.settingsWindowTitle.text
         window.delegate = self
-        let view = PreferencesView(preferences: preferences, tabs: tabs)
         let content = NSHostingController(rootView: view)
         // The window's size is set here. Left to SwiftUI, it follows the tab
         // as well, but the constraints can go round in circles until AppKit
         // throws.
         content.sizingOptions = []
         window.contentViewController = content
-        fit(window, to: view.size(for: tabs.selected))
+        let size = view.size(for: tabs.selected)
+        fit(window, to: size)
         tabs.onSelect = { [weak self, weak window] in
             // Not in the middle of SwiftUI's own update.
             Task { @MainActor in
                 guard let self, let window else { return }
-                self.fit(window, to: view.size(for: self.tabs.selected))
+                self.fit(window, to: self.view.size(for: self.tabs.selected))
             }
         }
         // Where the user put it last, falling back to the middle of the
@@ -94,7 +97,7 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // the old height with the new row cut off — seen exactly that way
         // when "Paste immediately" went in. So the position is restored and
         // the size is not.
-        fit(window, to: view.size(for: tabs.selected))
+        fit(window, to: size)
         window.setFrameAutosaveName(Self.frameName)
         // Closing must not destroy it: it is reopened from the menu and from
         // ⌘,, and show() hands back the same window each time.
@@ -102,7 +105,12 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         return window
     }
 
-    /// Makes room for a tab, keeping the title bar where it is.
+    private var view: PreferencesView {
+        PreferencesView(preferences: preferences, tabs: tabs, copy: copy)
+    }
+
+    /// Makes room for a tab, keeping the title bar where it is, unless the
+    /// window would then reach below the screen.
     private func fit(_ window: NSWindow, to size: CGSize) {
         var frame = window.frame
         // The layout rect, because the tabs in the title bar take their part
@@ -111,6 +119,9 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         frame.size.width += size.width - current.width
         frame.size.height += size.height - current.height
         frame.origin.y = window.frame.maxY - frame.height
+        if let visible = window.screen?.visibleFrame, frame.minY < visible.minY {
+            frame.origin.y = min(visible.minY, visible.maxY - frame.height)
+        }
         window.setFrame(frame, display: true)
     }
 }

@@ -6,7 +6,7 @@ import Foundation
 /// easy: a term and a text that are both plain ASCII need no Unicode rules,
 /// and a clipping of several megabytes is usually a log or code. Foundation
 /// takes long enough over one of those to be felt at every keystroke.
-struct TextSearch: Sendable {
+struct TextSearch: Equatable, Sendable {
     enum Rule: Sendable {
         /// Ignores case, but not accents.
         case ignoringCase

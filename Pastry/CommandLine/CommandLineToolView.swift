@@ -4,6 +4,8 @@ import SwiftUI
 /// The tab in the settings that sets up the `pastry` command.
 struct CommandLineToolView: View {
     @Bindable var preferences: Preferences
+    /// Puts a text on the clipboard, without Pastry recording it.
+    let copy: (String) async -> Void
 
     static let title = Text(Texts.title)
     static let menuTitle = Text(Texts.menuTitle)
@@ -32,10 +34,10 @@ struct CommandLineToolView: View {
                     isChoosingFolder = true
                 }
                 row(Texts.admin, hint: Texts.adminHint, button: Texts.copyCommand) {
-                    copy(CommandLineTool.installCommand(script: scriptPath))
+                    copyToClipboard(CommandLineTool.installCommand(script: scriptPath))
                 }
                 row(Texts.direct, hint: Texts.directHint, button: Texts.copyPath) {
-                    copy(CommandLineTool.quoted(scriptPath))
+                    copyToClipboard(CommandLineTool.quoted(scriptPath))
                 }
             } footer: {
                 // In place of the footer, because the window is only as high
@@ -81,10 +83,11 @@ struct CommandLineToolView: View {
 
     private var scriptPath: String { CommandLineTool.script?.path(percentEncoded: false) ?? "" }
 
-    private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        message = .success(Texts.copied)
+    private func copyToClipboard(_ text: String) {
+        Task {
+            await copy(text)
+            message = .success(Texts.copied)
+        }
     }
 
     private func install(_ result: Result<URL, any Error>) {
@@ -138,5 +141,5 @@ private nonisolated enum Texts {
 }
 
 #Preview {
-    CommandLineToolView(preferences: Preferences(loginItem: SystemLoginItem()))
+    CommandLineToolView(preferences: Preferences(loginItem: SystemLoginItem())) { _ in }
 }

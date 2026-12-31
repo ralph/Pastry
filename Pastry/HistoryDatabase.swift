@@ -70,21 +70,37 @@ final class HistoryDatabase {
         }
     }
 
-    /// What a file holds, newest first, for the `pastry` command: it runs
-    /// beside the app, which owns the file, and must leave it as it is.
-    static func clips(in url: URL) throws -> [Clip] {
+    /// Some of what a file holds, for the `pastry` command: it runs beside
+    /// the app, which owns the file, and must leave it as it is.
+    ///
+    /// Only the clips asked for, because all of them together can be hundreds
+    /// of megabytes.
+    ///
+    /// - Parameter choose: gets the ids of all clips, newest first, and
+    ///   returns the positions of those to read.
+    static func clips(
+        in url: URL, choose: (_ ids: [String]) -> Range<Int>
+    ) throws -> (clips: [(position: Int, clip: Clip)], total: Int) {
         // Nothing has been copied yet.
-        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return [] }
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return ([], 0) }
         let connection = try SQLiteConnection(url: url, isReadOnly: true)
-        switch try version(of: connection) {
-        case 0: return []
-        case schemaVersion: return try read(from: connection).map(\.clip)
-        case let version: throw UnknownVersion(version: version)
+        // The app may write between two reads. Closing the connection ends it.
+        try connection.run("BEGIN")
+        guard try version(of: connection) != 0 else { return ([], 0) }
+        let ids = try connection.rows("SELECT id, rank FROM clip") { (id: $0.text(0) ?? "", rank: $0.integer(1)) }
+            .sorted { $0.rank > $1.rank }
+            .map(\.id)
+        let clips = try choose(ids).flatMap { position in
+            try connection.rows("\(selection) WHERE id = ?", .text(ids[position])) { (position, row($0).clip) }
         }
+        return (clips, ids.count)
     }
 
+    /// 0 for a new file.
     private static func version(of connection: SQLiteConnection) throws -> Int {
-        try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
+        let version = try connection.rows("PRAGMA user_version") { $0.integer(0) }.first ?? 0
+        guard version == 0 || version == schemaVersion else { throw UnknownVersion(version: version) }
+        return version
     }
 
     private func noteDamage(_ error: SQLiteError) {
@@ -156,9 +172,6 @@ final class HistoryDatabase {
         // First, because the settings below already write to a file that is
         // in another journal mode.
         let version = try Self.version(of: connection)
-        guard version == 0 || version == Self.schemaVersion else {
-            throw UnknownVersion(version: version)
-        }
 
         // Overwrites what is deleted instead of only forgetting where it was,
         // and keeps no log beside the file that old text could linger in. A
@@ -225,20 +238,21 @@ final class HistoryDatabase {
 
     private static func read(from connection: SQLiteConnection) throws -> [Row] {
         // Sorted here, because SQLite would carry the whole text along.
-        try connection.rows(
-            "SELECT id, text, appName, appBundleURL, date, rank FROM clip"
-        ) { row in
-            Row(
-                clip: Clip(
-                    id: row.text(0).flatMap(UUID.init) ?? UUID(),
-                    text: row.text(1) ?? "",
-                    source: SourceApp(name: row.text(2), bundleURL: row.text(3).flatMap(URL.init)),
-                    date: Date(timeIntervalSinceReferenceDate: row.real(4))
-                ),
-                rank: row.integer(5)
-            )
-        }
-        .sorted { $0.rank > $1.rank }
+        try connection.rows(selection, row: row).sorted { $0.rank > $1.rank }
+    }
+
+    private static let selection = "SELECT id, text, appName, appBundleURL, date, rank FROM clip"
+
+    private static func row(_ row: SQLiteRow) -> Row {
+        Row(
+            clip: Clip(
+                id: row.text(0).flatMap(UUID.init) ?? UUID(),
+                text: row.text(1) ?? "",
+                source: SourceApp(name: row.text(2), bundleURL: row.text(3).flatMap(URL.init)),
+                date: Date(timeIntervalSinceReferenceDate: row.real(4))
+            ),
+            rank: row.integer(5)
+        )
     }
 
     /// Makes the file hold exactly `clips`, writing only what is different.

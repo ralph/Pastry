@@ -39,8 +39,8 @@ final class SQLiteConnection {
         }
         self.handle = handle
         // Another copy of Pastry, on its way out during an update, may be
-        // writing its last change, or the `pastry` command reading. That takes milliseconds; without this it
-        // is an error at once.
+        // writing its last change, or the `pastry` command reading. That takes
+        // milliseconds; without this it is an error at once.
         sqlite3_busy_timeout(handle, 500)
     }
 
@@ -56,9 +56,9 @@ final class SQLiteConnection {
         try query(sql, values) { _ in }
     }
 
-    func rows<T>(_ sql: String, _ row: (SQLiteRow) -> T) throws -> [T] {
+    func rows<T>(_ sql: String, _ values: SQLiteValue..., row: (SQLiteRow) -> T) throws -> [T] {
         var rows: [T] = []
-        try query(sql, []) { rows.append(row($0)) }
+        try query(sql, values) { rows.append(row($0)) }
         return rows
     }
 

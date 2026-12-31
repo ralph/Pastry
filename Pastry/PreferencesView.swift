@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class PreferencesTabs {
-    enum Tab: CaseIterable { case general, hotKeys, commandLine }
+    enum Tab { case general, hotKeys, commandLine }
 
     var selected = Tab.general {
         didSet { if selected != oldValue { onSelect?() } }
@@ -18,6 +18,7 @@ final class PreferencesTabs {
 struct PreferencesView: View {
     @Bindable var preferences: Preferences
     @Bindable var tabs: PreferencesTabs
+    let copy: (String) async -> Void
 
     var body: some View {
         TabView(selection: $tabs.selected) {
@@ -46,24 +47,23 @@ struct PreferencesView: View {
         switch tab {
         case .general: GeneralSettingsView(preferences: preferences)
         case .hotKeys: HotKeysSettingsView(preferences: preferences)
-        case .commandLine: CommandLineToolView(preferences: preferences)
+        case .commandLine: CommandLineToolView(preferences: preferences, copy: copy)
         }
     }
 
     /// How much room a tab needs to show everything without scrolling. Never
     /// less than the first: the others can get a warning later.
     func size(for tab: PreferencesTabs.Tab) -> CGSize {
-        let sizes = Set([.general, tab]).map(fittingSize(of:))
-        return CGSize(width: Self.width, height: sizes.map(\.height).max() ?? 0)
+        CGSize(width: Self.width, height: Set([.general, tab]).map(fittingHeight(of:)).max() ?? 0)
     }
 
-    private func fittingSize(of tab: PreferencesTabs.Tab) -> CGSize {
+    private func fittingHeight(of tab: PreferencesTabs.Tab) -> CGFloat {
         NSHostingController(
             rootView: content(of: tab)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(Self.padding)
                 .frame(width: Self.width)
-        ).view.fittingSize
+        ).view.fittingSize.height
     }
 }
 

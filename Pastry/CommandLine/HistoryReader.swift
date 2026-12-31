@@ -21,26 +21,38 @@ struct HistoryReader {
     var url = HistoryDatabase.defaultURL
     var access = CommandLineAccess()
 
-    func all() throws(Failure) -> [Entry] {
-        guard access.isAllowed else { throw .accessIsOff }
-        guard let clips = try? HistoryDatabase.clips(in: url) else { throw .unreadable }
-        return clips.enumerated().map { Entry(number: $0.offset + 1, clip: $0.element) }
+    /// What is shown, and how many there are without a limit.
+    struct Excerpt {
+        let entries: [Entry]
+        let total: Int
     }
 
-    func entries(matching search: ClipSearch) async throws(Failure) -> [Entry] {
-        let entries = try all()
-        let found = await search.ids(in: entries.map(\.clip))
-        return entries.filter { found.contains($0.clip.id) }
+    func newest(_ limit: Int) throws(Failure) -> Excerpt {
+        try read { 0..<min(limit, $0.count) }
+    }
+
+    func entries(matching search: ClipSearch, limit: Int) async throws(Failure) -> Excerpt {
+        let entries = try read(\.indices).entries
+        let ids = await search.ids(in: entries.map(\.clip))
+        let found = entries.filter { ids.contains($0.clip.id) }
+        return Excerpt(entries: Array(found.prefix(limit)), total: found.count)
     }
 
     func entry(_ reference: Reference) throws(Failure) -> Entry {
-        let entry = try all().first {
-            switch reference {
-            case .number(let number): $0.number == number
-            case .id(let id): $0.clip.id == id
+        let found = try read { ids in
+            let position = switch reference {
+            case .number(let number): number - 1
+            case .id(let id): ids.firstIndex(of: id.uuidString) ?? ids.count
             }
+            return position < ids.count ? position..<position + 1 : 0..<0
         }
-        guard let entry else { throw .notFound }
+        guard let entry = found.entries.first else { throw .notFound }
         return entry
+    }
+
+    private func read(_ choose: ([String]) -> Range<Int>) throws(Failure) -> Excerpt {
+        guard access.isAllowed else { throw .accessIsOff }
+        guard let (clips, total) = try? HistoryDatabase.clips(in: url, choose: choose) else { throw .unreadable }
+        return Excerpt(entries: clips.map { Entry(number: $0.position + 1, clip: $0.clip) }, total: total)
     }
 }

@@ -19,9 +19,8 @@ enum Launcher {
         }
         // Without this, writing to a closed pipe would end the process.
         signal(SIGPIPE, SIG_IGN)
-        let command = Task { await CommandRunner.run(arguments) }
-        Interruption.cancels(command)
-        Task { exit(await command.value) }
+        // Ctrl-C may end it at any point: it only reads.
+        Task { exit(await CommandRunner.run(arguments)) }
         dispatchMain()
     }
 

@@ -67,7 +67,12 @@ struct Clip: Equatable, Identifiable, Sendable {
     /// A single-line, length-capped rendering for menu rows.
     var displayText: String { singleLine(limit: Self.displayLength) }
 
-    /// The text on one line, with every run of whitespace as one space.
+    /// The text on one line, as `String.singleLine(limit:)` has it.
+    func singleLine(limit: Int) -> String { text.singleLine(limit: limit) }
+}
+
+extension String {
+    /// On one line, with every run of whitespace as one space.
     ///
     /// Stops reading as soon as it has one character more than it can show, so
     /// the cost is bounded by the limit rather than the clip size — this runs
@@ -79,7 +84,7 @@ struct Clip: Equatable, Identifiable, Sendable {
         var pendingSpace = false
         var enoughBytes = limit + 1
 
-        for character in text {
+        for character in self {
             if character.isWhitespace {
                 // Leading whitespace is dropped; a run between words becomes
                 // one space, emitted only once a word follows it.
@@ -106,9 +111,7 @@ struct Clip: Equatable, Identifiable, Sendable {
         guard collapsed.count > limit else { return collapsed }
         return String(collapsed.prefix(limit - 1)) + "…"
     }
-}
 
-extension String {
     func hasSameBytes(as other: String) -> Bool {
         let result = utf8.withContiguousStorageIfAvailable { mine in
             other.utf8.withContiguousStorageIfAvailable { theirs in

@@ -32,6 +32,10 @@ final class CommandRunnerTests {
     }
 
     private func run(_ arguments: String..., allowed: Bool = true, interactive: Bool = false) async throws -> Outcome {
+        try await run(arguments, allowed: allowed, interactive: interactive)
+    }
+
+    private func run(_ arguments: [String], allowed: Bool = true, interactive: Bool = false) async throws -> Outcome {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         func file(_ name: String) throws -> (URL, FileHandle) {
             let url = directory.appending(path: name)
@@ -59,7 +63,7 @@ final class CommandRunnerTests {
     @Test("understands its arguments", arguments: [
         ([], .help), (["--help"], .help), (["list", "-h"], .help), (["help"], .help), (["--version"], .version),
         (["list"], .list(limit: 20)), (["list", "--json", "--limit", "5"], .list(limit: 5)), (["list", "--limit=5"], .list(limit: 5)),
-        (["search", "a", "b"], .search("a b", limit: 20)), (["search", "--limit", "3", "--", "--help"], .search("--help", limit: 3)),
+        (["search", "a", "b"], .search(ClipSearch("a b")!, limit: 20)), (["search", "--limit", "3", "--", "--help"], .search(ClipSearch("--help")!, limit: 3)),
         (["show", "3"], .show(.number(3))),
         (["show", "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"], .show(.id(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")!))),
     ] as [([String], CommandRunner.Command)])
@@ -92,12 +96,15 @@ final class CommandRunnerTests {
     @Test("reads nothing until the user allows it", arguments: [["list"], ["search", "secret"], ["show", "1"]])
     func accessIsOff(arguments: [String]) async throws {
         store([.fixture("a secret")])
-        for arguments in [arguments, arguments + ["--json"]] {
-            let outcome = try await run(arguments[0], arguments.count > 1 ? arguments[1] : "--json", allowed: false)
-            #expect(outcome.code == 1)
-            #expect((outcome.output + outcome.errors).contains("Settings… › Command Line Tool"))
-            #expect(!(outcome.output + outcome.errors).contains("a secret"))
-        }
+        let text = try await run(arguments, allowed: false)
+        #expect(text.code == 1)
+        #expect(text.output.isEmpty)
+        #expect(text.errors.contains("Settings… › Command Line Tool"))
+        let json = try await run(arguments + ["--json"], allowed: false)
+        #expect(json.code == 1)
+        #expect(json.errors.isEmpty)
+        #expect(try json.json().keys.sorted() == ["error", "schema"])
+        #expect(json.output.contains("Settings… › Command Line Tool"))
         #expect(try await run("--help", allowed: false).code == 0)
         #expect(try await run("--version", allowed: false).code == 0)
     }
@@ -109,15 +116,15 @@ final class CommandRunnerTests {
         let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem(), commandLineAccess: access)
         let reader = HistoryReader(url: url, access: access)
         #expect(!preferences.allowsCommandLine)
-        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.all() }
+        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.newest(5) }
 
         preferences.allowsCommandLine = true
         #expect(preferences.allowsCommandLine)
-        #expect(try reader.all().count == 1)
+        #expect(try reader.newest(5).total == 1)
         #expect(Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem(), commandLineAccess: access).allowsCommandLine)
 
         preferences.allowsCommandLine = false
-        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.all() }
+        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.newest(5) }
     }
 
     @Test("the switch stays off if it cannot be stored")
@@ -135,7 +142,11 @@ final class CommandRunnerTests {
         store((1...12).map { .fixture("clipping \($0)\nmore", app: $0 == 2 ? nil : "Safari") })
         let lines = try await run("list", "--limit", "10").output.split(separator: "\n")
         #expect(lines.count == 10)
-        #expect(lines[0].hasPrefix(" 1  1970-01-01 "))
+        // In the time zone of whoever runs this.
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm"
+        #expect(lines[0].hasPrefix(" 1  \(format.string(from: Date(timeIntervalSince1970: 0)))  "))
         #expect(lines[0].hasSuffix("  Safari            clipping 1 more"))
         #expect(lines[1].contains("  –                 clipping 2 more"))
         #expect(lines[9].hasPrefix("10  "))
@@ -183,12 +194,32 @@ final class CommandRunnerTests {
         #expect(try await run("show", "2", interactive: true).output.hasSuffix("\n"))
     }
 
-    @Test("a clipping cannot change the terminal of whoever lists it")
-    func listIsHarmless() async throws {
-        store([.fixture("\u{1b}]0;title\u{7}\u{9b}2Jtext", app: "\u{1b}[31mApp")])
-        let output = try await run("list").output
+    @Test("a clipping cannot change the terminal of whoever looks at it", arguments: [
+        ["list"], ["show", "1"], ["show", "1", "--json"], ["list", "--json"],
+    ])
+    func isHarmless(arguments: [String]) async throws {
+        let text = "\u{1b}]52;c;eA==\u{7}\u{9b}2Jone\r\ntwo"
+        store([.fixture(text, app: "\u{1b}[31mApp")])
+        let output = try await run(arguments, interactive: true).output
         #expect(!output.unicodeScalars.contains { $0.properties.generalCategory == .control && $0 != "\n" })
-        #expect(output.contains("text"))
+        #expect(output.contains("two"))
+        if arguments == ["show", "1"] { #expect(output == "]52;c;eA==2Jone\ntwo\n") }
+        if arguments == ["show", "1", "--json"] {
+            let json = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
+            #expect((json["clipping"] as? [String: Any])?["text"] as? String == text)
+        }
+    }
+
+    @Test("reads only the clippings it shows")
+    func readsWhatItShows() async throws {
+        store([.fixture("one"), .fixture("two"), .fixture("three")])
+        let part = try HistoryDatabase.clips(in: url) { ids in
+            #expect(ids == ["one", "two", "three"].map { Clip.fixture($0).id.uuidString })
+            return 1..<2
+        }
+        #expect(part.clips.map(\.position) == [1])
+        #expect(part.clips.map(\.clip) == [.fixture("two")])
+        #expect(part.total == 3)
     }
 
     @Test("says that a clipping is not there")

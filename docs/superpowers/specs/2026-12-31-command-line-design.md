@@ -27,13 +27,16 @@ Changing the history from the terminal, and Siri: no phrases and no
   clipping's `id` too, and `show` takes either.
 - **`show` prints the text as it is**, without adding a line break, so that
   `pastry show 3 | pbcopy` gives back the same text. Only a terminal window
-  gets one, or the prompt would follow the text.
+  gets one, or the prompt would follow the text, and there `show` leaves out
+  control characters as well.
 - **`list` and `search` print one line per clipping**, shortened, and without
   control characters: a clipping can contain sequences that change the
   terminal. The JSON has a longer `preview` and the size, not the text, which
   can be megabytes.
 - Output is in English. Exit codes: 0 worked, 1 failed (also: no such
   clipping, access is off), 64 wrong usage, 130 cancelled or nobody reads on.
+- Ctrl-C and `kill` end the command at once, unlike in our other apps'
+  commands: it only reads, so there is nothing to finish.
 
 ### How it reads
 
@@ -41,6 +44,9 @@ The app's executable is the command; `Launcher` decides which one it is. It
 reads `history.sqlite` itself, opened read-only, so it works while Pastry is
 not running, and needs no connection to the app and no new entitlement. Both
 have the same sandbox container in the App Store version.
+
+It reads the ids of all clippings, but the texts only of those it shows or
+searches: a full history can be hundreds of megabytes.
 
 It never writes. The file only mirrors `ClipStore`, so the running app would
 not notice a change and would write over it. Commands that change something

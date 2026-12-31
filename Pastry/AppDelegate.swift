@@ -92,7 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferences.onChange = { [weak self] in self?.applyPreferences() }
 
         self.preferences = preferences
-        preferencesWindow = PreferencesWindowController(preferences: preferences)
+        preferencesWindow = PreferencesWindowController(preferences: preferences) { [weak self] in
+            await self?.monitor?.write($0)
+        }
         return preferences
     }
 

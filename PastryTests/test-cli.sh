@@ -43,19 +43,27 @@ PRAGMA user_version = 1;
 CREATE TABLE clip (id TEXT PRIMARY KEY NOT NULL, text TEXT NOT NULL, appName TEXT, appBundleURL TEXT, date REAL NOT NULL, rank INTEGER NOT NULL);
 INSERT INTO clip VALUES ('E621E1F8-C36C-495A-93FC-0C247A3E6E5F', 'Größe' || char(10) || 'zwei', 'Terminal', NULL, 788000000, 2);
 INSERT INTO clip VALUES ('E621E1F8-C36C-495A-93FC-0C247A3E6E50', 'curl example', 'Safari', NULL, 787000000, 1);
+INSERT INTO clip VALUES ('E621E1F8-C36C-495A-93FC-0C247A3E6E51', hex(zeroblob(1000000)), 'Notes', NULL, 786000000, 0);
 SQL
 before=$(shasum "$history/history.sqlite")
 
 check "off until it is allowed" "1 1" "$(pastry list 2>e >o; echo $?) $(grep -c 'Settings… › Command Line Tool' e)"
 check "nothing printed while it is off" "" "$(cat o)"
 : >"$history/command-line-access"
-check "list" 2 "$(pastry list | wc -l | tr -d ' ')"
+check "list" 3 "$(pastry list | wc -l | tr -d ' ')"
 check "search" "2" "$(pastry search curl safari | cut -d' ' -f1)"
 check "show is unchanged" "$(printf 'Größe\nzwei' | shasum)" "$(pastry show 1 | shasum)"
 check "show by id" "curl example" "$(pastry show e621e1f8-c36c-495a-93fc-0c247a3e6e50)"
-check "json" "2 E621E1F8-C36C-495A-93FC-0C247A3E6E5F" "$(pastry list --json | /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["total"], r["clippings"][0]["id"])')"
-check "no such clipping" 1 "$(pastry show 3 2>/dev/null; echo $?)"
+check "json" "3 E621E1F8-C36C-495A-93FC-0C247A3E6E5F" "$(pastry list --json | /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["total"], r["clippings"][0]["id"])')"
+check "no such clipping" 1 "$(pastry show 4 2>/dev/null; echo $?)"
 check "the reader stops" 0 "$(pastry --help | head -1 >/dev/null; echo "${PIPESTATUS[1]}")"
+# Nobody reads from the pipe, so the command waits with half of its output written.
+mkfifo pipe && exec 3<>pipe
+pastry show 3 >pipe & stuck=$!
+sleep 1; kill $stuck; (sleep 5; kill -9 $stuck 2>/dev/null) &
+wait $stuck 2>/dev/null
+check "can be ended while nobody reads" 143 $?
+exec 3>&-
 check "the history is unchanged" "$before" "$(shasum "$history/history.sqlite")"
 # Even one that allows everything. Only the message is ours; the app cannot start there.
 check "in an agent's sandbox" "1 1" "$(sandbox-exec -p '(version 1)(allow default)' pastry --help 2>e >/dev/null; echo $?) $(grep -c "run it outside" e)"
