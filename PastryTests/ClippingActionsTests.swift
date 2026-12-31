@@ -36,6 +36,13 @@ struct ClippingActionsTests {
         #expect(changes == 1)
     }
 
+    @Test("answers in the order a shortcut has put the clippings in")
+    func order() {
+        let clips = ["a", "b", "c"].map { Clip.fixture($0) }
+        let entities = ClippingQuery.entities(for: [clips[2].id, UUID(), clips[0].id], in: clips)
+        #expect(entities.map(\.text) == ["c", "a"])
+    }
+
     @Test("a clipping in Shortcuts has its whole text")
     func entity() {
         let text = String(repeating: "long ", count: 100) + "\nend"

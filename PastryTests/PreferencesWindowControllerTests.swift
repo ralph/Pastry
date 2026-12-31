@@ -98,6 +98,8 @@ struct PreferencesWindowControllerTests {
         let controller = makeController()
         controller.show()
         let window = try #require(controller.window)
+        // Or this would move the settings window of whoever runs the tests.
+        window.setFrameAutosaveName("")
         let visible = try #require(window.screen).visibleFrame
         window.setFrameTopLeftPoint(CGPoint(x: visible.minX, y: visible.maxY))
         let before = window.frame
@@ -114,6 +116,8 @@ struct PreferencesWindowControllerTests {
         let controller = makeController()
         controller.show()
         let window = try #require(controller.window)
+        // Or this would move the settings window of whoever runs the tests.
+        window.setFrameAutosaveName("")
         let visible = try #require(window.screen).visibleFrame
         window.setFrameOrigin(visible.origin)
         let height = window.frame.height

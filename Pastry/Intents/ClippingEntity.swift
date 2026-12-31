@@ -57,7 +57,12 @@ struct ClippingQuery: EnumerableEntityQuery {
     }
 
     func entities(for identifiers: [UUID]) async -> [ClippingEntity] {
-        let wanted = Set(identifiers)
-        return await actions.clips().filter { wanted.contains($0.id) }.map(ClippingEntity.init)
+        Self.entities(for: identifiers, in: await actions.clips())
+    }
+
+    /// In the order of the identifiers: the shortcut may have sorted them.
+    static func entities(for identifiers: [UUID], in clips: [Clip]) -> [ClippingEntity] {
+        let clips = Dictionary(clips.map { ($0.id, $0) }) { first, _ in first }
+        return identifiers.compactMap { clips[$0] }.map(ClippingEntity.init)
     }
 }
