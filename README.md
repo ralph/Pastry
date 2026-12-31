@@ -63,6 +63,40 @@ can read. Text you delete is overwritten in that file, not just forgotten.
 There is nothing to choose: a language setting inside one app is a setting in
 the wrong place.
 
+## Command line
+
+Pastry has a command line tool, for you and for agents such as Claude:
+`pastry` finds and prints what you copied earlier.
+
+```bash
+pastry list                       # the newest clippings
+pastry search terminal curl       # every word in the text or the app's name
+pastry show 3                     # the whole text of one, unchanged
+pastry show 3 | pbcopy            # copy it again
+pastry search curl --json         # one JSON object, for scripts and agents
+```
+
+It reads the history also while Pastry is not running, and never changes it.
+
+**Set it up** (version 1.2 or later): in Pastry's menu, choose **Settings… ›
+Command Line Tool**. Turn on **Let the command read the history**, which is
+off at first: a history can hold passwords, and every program you run can use
+the command. Then install the command in a folder from the same tab. Without
+installing it, the full path works too:
+`/Applications/Pastry.app/Contents/Resources/pastry`.
+
+**For agents:** check with `command -v pastry`, then with the full path. If
+neither exists, or if the command says that access is off, ask the user to
+follow the steps above; both are the user's decision. `pastry --help` has the
+rest. The App Store version does not start inside an agent's sandbox, such as
+Codex's: run it outside, with the user's approval if that is needed.
+
+## Shortcuts
+
+From version 1.2 on, the Shortcuts app has two actions of Pastry's. **Find
+Clipping** filters the history by text, app and date, and hands the clippings
+on to other actions, as text. **Delete Clippings** asks first.
+
 ## What it deliberately does not do
 
 The rewrite existed to make the app smaller, so these are absences on purpose,
@@ -74,7 +108,7 @@ answer. Nor a language picker — the app follows the system.
 
 ## Settings
 
-Under **Settings…** in the menu, or ⌘, in the bezel. Two tabs:
+Under **Settings…** in the menu, or ⌘, in the bezel. Three tabs:
 
 | General | |
 | --- | --- |
@@ -85,6 +119,11 @@ Under **Settings…** in the menu, or ⌘, in the bezel. Two tabs:
 | Hotkeys | |
 | --- | --- |
 | Summon the bezel | recorded by pressing the combination you want |
+
+| Command Line Tool | |
+| --- | --- |
+| Let the command read the history | off by default; see [Command line](#command-line) |
+| Install | puts `pastry` where your terminal finds it |
 
 Lowering **Remember** discards the oldest clippings straight away.
 
@@ -134,7 +173,8 @@ first.
 - `Pastry/` — the app. `ClipStore` is the history, `ClipboardMonitor` watches
   the pasteboard, `StatusMenu` is the menu, `BezelController` and friends are
   the bezel, `Paster` sends the keystroke, `HistoryDatabase` keeps the
-  history on disk.
+  history on disk. `CommandLine/` is the `pastry` command — the same
+  executable, `Launcher` decides — and `Intents/` the actions for Shortcuts.
 - `Pastry/Localizable.xcstrings` — every string the app shows, in English and
   German, with a comment on each saying where it lands. `Strings` is the only
   way to read it: one case per key, so a string in the catalog that no code

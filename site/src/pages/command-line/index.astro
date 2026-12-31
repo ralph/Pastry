@@ -1,0 +1,44 @@
+---
+// For people and for their agents: the same facts as in public/llms.txt and the README.
+import Base from '../../layouts/Base.astro';
+---
+<Base
+  title="Command line — Pastry"
+  description="The pastry command searches and prints your macOS clipboard history in the terminal, for you and for assistants such as Claude. How to set it up."
+>
+  <article class="prose">
+    <h1>Command line</h1>
+    <p class="lead">Find what you copied earlier, in the terminal.</p>
+    <p class="mt-6">Pastry has a command line tool, for you and for assistants such as Claude. <code>pastry</code>
+    lists, searches and prints your clipboard history. It works while Pastry is not running, and it never changes the
+    history.</p>
+
+    <h2>What it does</h2>
+    <dl>
+      <div><dt><code>pastry list</code></dt><dd>The newest clippings, with their numbers. 1 is the newest.</dd></div>
+      <div><dt><code>pastry search terminal curl</code></dt><dd>Clippings with every word in the text or in the name of the app they came from.</dd></div>
+      <div><dt><code>pastry show 3</code></dt><dd>The whole text of one, unchanged. <code>pastry show 3 | pbcopy</code> copies it again.</dd></div>
+      <div><dt><code>pastry search curl --json</code></dt><dd>One JSON object, for scripts and assistants. The ids in it stay the same while the numbers shift. <code>show</code> takes either.</dd></div>
+      <div><dt><code>pastry --help</code></dt><dd>Everything else.</dd></div>
+    </dl>
+
+    <h2>Set it up</h2>
+    <p>You need Pastry 1.2 or later, from the <a href="https://github.com/ralph/Pastry/releases/latest">download page</a>.</p>
+    <p>Click the scissors in the menu bar and choose Settings…, then Command Line Tool.</p>
+    <p>Turn on <b>Let the command read the history</b>. It is off at first, because a history can hold passwords, and
+    once it is on, every program you run can read it with the command.</p>
+    <p>In the same place, install the command in a folder your terminal searches. Without installing it, the full path
+    works too:</p>
+    <p class="path">/Applications/Pastry.app/Contents/Resources/pastry</p>
+
+    <h2>For assistants and agents</h2>
+    <p>Check with <code>command -v pastry</code>, then with the full path above. If neither exists, or if the command
+    says that access is off, the user has to follow the steps above: both are the user's decision. The App Store
+    version does not start inside an agent's sandbox, such as Codex's. It has to run outside, with the user's approval
+    if that is needed. The same in plain text is in <a href="/llms.txt">llms.txt</a>.</p>
+
+    <h2>Shortcuts</h2>
+    <p>Pastry's actions in the Shortcuts app: <b>Find Clipping</b> filters the history by text, app and date, and
+    hands the clippings on to other actions, as text. <b>Delete Clippings</b> asks first.</p>
+  </article>
+</Base>
