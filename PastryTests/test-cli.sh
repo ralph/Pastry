@@ -15,12 +15,10 @@ case $entitlements in *testmanagerd*) echo "This build is from unit tests. Use o
 failures=0
 work=$(mktemp -d "$HOME/pastry tést.XXXXXX") || exit 1
 history="$HOME/Library/Containers/$id/Data/Library/Application Support/Pastry"
-settings="$HOME/Library/Containers/$id/Data/Library/Preferences/$id"
 cleanup() {
     cd / && rm -rf "$work"
     rm -f "$history/history.sqlite"
-    defaults delete "$settings" allowsCommandLine >/dev/null 2>&1
-    defaults delete "$id" >/dev/null 2>&1
+    rm -f "$history/command-line-access"
 }
 trap cleanup EXIT
 cd "$work" || exit 1
@@ -40,7 +38,7 @@ check "version" "pastry" "$(pastry --version | cut -d' ' -f1)"
 check "unknown command" 64 "$(pastry typo 2>/dev/null; echo $?)"
 check "single dash is no app launch" 64 "$(pastry -v 2>/dev/null; echo $?)"
 
-mkdir -p "$history" && rm -f "$history/history.sqlite" && sqlite3 "$history/history.sqlite" <<'SQL' || exit 1
+mkdir -p "$history" && rm -f "$history/history.sqlite" "$history/command-line-access" && sqlite3 "$history/history.sqlite" <<'SQL' || exit 1
 PRAGMA user_version = 1;
 CREATE TABLE clip (id TEXT PRIMARY KEY NOT NULL, text TEXT NOT NULL, appName TEXT, appBundleURL TEXT, date REAL NOT NULL, rank INTEGER NOT NULL);
 INSERT INTO clip VALUES ('E621E1F8-C36C-495A-93FC-0C247A3E6E5F', 'Größe' || char(10) || 'zwei', 'Terminal', NULL, 788000000, 2);
@@ -49,11 +47,8 @@ SQL
 before=$(shasum "$history/history.sqlite")
 
 check "off until it is allowed" "1 1" "$(pastry list 2>e >o; echo $?) $(grep -c 'Settings… › Command Line Tool' e)"
-check "an argument doesn't turn it on" 1 "$(pastry search -- -allowsCommandLine YES >o 2>/dev/null; echo $?)"
 check "nothing printed while it is off" "" "$(cat o)"
-defaults write "$id" allowsCommandLine -bool YES
-check "nor do settings outside the container" 1 "$(pastry list >/dev/null 2>&1; echo $?)"
-defaults write "$settings" allowsCommandLine -bool YES
+: >"$history/command-line-access"
 check "list" 2 "$(pastry list | wc -l | tr -d ' ')"
 check "search" "2" "$(pastry search curl safari | cut -d' ' -f1)"
 check "show is unchanged" "$(printf 'Größe\nzwei' | shasum)" "$(pastry show 1 | shasum)"

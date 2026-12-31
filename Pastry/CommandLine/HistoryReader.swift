@@ -19,10 +19,10 @@ struct HistoryReader {
     }
 
     var url = HistoryDatabase.defaultURL
-    var isAllowed = { CommandLineAccess.isAllowed() }
+    var access = CommandLineAccess()
 
     func all() throws(Failure) -> [Entry] {
-        guard isAllowed() else { throw .accessIsOff }
+        guard access.isAllowed else { throw .accessIsOff }
         guard let clips = try? HistoryDatabase.clips(in: url) else { throw .unreadable }
         return clips.enumerated().map { Entry(number: $0.offset + 1, clip: $0.element) }
     }

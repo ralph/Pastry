@@ -38,10 +38,12 @@ final class CommandRunnerTests {
             try Data().write(to: url)
             return (url, try FileHandle(forWritingTo: url))
         }
+        let access = CommandLineAccess(url: directory.appending(path: "access"))
+        access.setAllowed(allowed)
         let (output, outputHandle) = try file("output")
         let (errors, errorHandle) = try file("errors")
         let code = await CommandRunner.run(
-            arguments, reader: HistoryReader(url: url, isAllowed: { allowed }),
+            arguments, reader: HistoryReader(url: url, access: access),
             terminal: Terminal(output: outputHandle, errors: errorHandle, isInteractive: interactive)
         )
         try outputHandle.close()
@@ -100,27 +102,30 @@ final class CommandRunnerTests {
         #expect(try await run("--version", allowed: false).code == 0)
     }
 
-    /// `UserDefaults` puts the arguments of the process before what is stored.
-    @Test("takes the switch only from the stored settings")
-    func switchCannotBePassedIn() {
-        let domain = "de.rvdh.Pastry.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: domain)!
-        defer { defaults.removePersistentDomain(forName: domain) }
-        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
-        defaults.setVolatileDomain(
-            arguments.merging([CommandLineAccess.key: "YES"]) { $1 }, forName: UserDefaults.argumentDomain
-        )
-        defer { defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain) }
-        #expect(defaults.bool(forKey: CommandLineAccess.key), "otherwise this tests nothing")
-        #expect(!CommandLineAccess.isAllowed(in: defaults, domain: domain))
+    @Test("the switch in the settings is what the command goes by")
+    func switchInTheSettings() async throws {
+        store([.fixture("text")])
+        let access = CommandLineAccess(url: directory.appending(path: "access"))
+        let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem(), commandLineAccess: access)
+        let reader = HistoryReader(url: url, access: access)
+        #expect(!preferences.allowsCommandLine)
+        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.all() }
 
-        let preferences = Preferences(defaults: defaults, loginItem: FakeLoginItem())
-        preferences.allowsCommandLine = false
         preferences.allowsCommandLine = true
-        #expect(CommandLineAccess.isAllowed(in: defaults, domain: domain))
+        #expect(preferences.allowsCommandLine)
+        #expect(try reader.all().count == 1)
+        #expect(Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem(), commandLineAccess: access).allowsCommandLine)
+
         preferences.allowsCommandLine = false
-        #expect(!CommandLineAccess.isAllowed(in: defaults, domain: domain))
-        #expect(!CommandLineAccess.isAllowed(in: defaults, domain: nil))
+        #expect(throws: HistoryReader.Failure.accessIsOff) { try reader.all() }
+    }
+
+    @Test("the switch stays off if it cannot be stored")
+    func switchThatFails() {
+        let access = CommandLineAccess(url: URL(filePath: "/dev/null/access"))
+        let preferences = Preferences(defaults: makeTestDefaults(), loginItem: FakeLoginItem(), commandLineAccess: access)
+        preferences.allowsCommandLine = true
+        #expect(!preferences.allowsCommandLine)
     }
 
     // MARK: - Reading

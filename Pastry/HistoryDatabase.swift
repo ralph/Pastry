@@ -182,15 +182,19 @@ final class HistoryDatabase {
     /// else, not even between being created and being restricted. SQLite
     /// takes an empty file for an empty database.
     private func createFileIfNeeded() throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
+        try Self.createDirectory(for: url)
         let path = url.path(percentEncoded: false)
         guard !FileManager.default.fileExists(atPath: path) else { return }
         FileManager.default.createFile(
             atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]
+        )
+    }
+
+    static func createDirectory(for file: URL) throws {
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
         )
     }
 

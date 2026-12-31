@@ -54,9 +54,10 @@ program the user runs. So there is a switch, **off** by default, and while it
 is off the command says where it is.
 
 - `--help` and `--version` work without it.
-- The switch is read from the stored settings only. `UserDefaults` also takes
-  values from a process's arguments, so `-allowsCommandLine YES` would
-  otherwise be enough to get in.
+- The switch is a file beside the history, not one of the app's settings.
+  Every program can change those with `defaults write`, for a sandboxed app
+  too. As a file it is as well protected as the history: whoever can turn it
+  on could read the history anyway.
 - It is no protection in the version from GitHub, which has no sandbox: there,
   any program of the user can read the file directly, as before.
 
