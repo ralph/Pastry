@@ -118,7 +118,9 @@ struct StringsTests {
         let catalog = try Self.catalog()
         #expect(catalog.sourceLanguage == "en")
         let declared = Set(Strings.allCases.map(\.rawValue))
-        let present = Set(catalog.strings.keys)
+        // Xcode reads the texts for Shortcuts from literals in the source, and
+        // the key of an action's summary is always its English text.
+        let present = Set(catalog.strings.keys.filter { !$0.hasPrefix("intent.") && !$0.contains("${") })
         #expect(
             declared.subtracting(present).sorted() == [],
             "declared in Strings but missing from the catalog"

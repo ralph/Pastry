@@ -3,7 +3,7 @@ import Foundation
 /// The window's search: every word has to occur in the text or in the name of
 /// the application it was copied from, in any order. "terminal curl" finds
 /// the curl commands copied from Terminal.
-struct ClipSearch: Sendable {
+struct ClipSearch: Equatable, Sendable {
     private let words: [TextSearch]
 
     /// Nil when there is nothing to look for.

@@ -1,0 +1,19 @@
+#!/bin/bash
+# The `pastry` command. Link to this file from a folder in your PATH, not to the app's executable:
+# through a link, the executable would not find its app.
+script=$(/usr/bin/readlink -f "$0")
+app="${script%/Resources/*}/MacOS/Pastry"
+
+[ $# -eq 0 ] && set -- --help
+
+# Tells the app that it is the command, whatever the arguments look like.
+export PASTRY_COMMAND=1
+
+# macOS stops a sandboxed app that is started in another sandbox, before any of its code runs. Only this script can
+# say so, and only if it is still there: so the app is tried first, which takes a few milliseconds.
+"$app" --version >/dev/null 2>&1
+case $? in 133 | 134)
+    echo "pastry: Pastry cannot start. If this command runs in a sandbox, such as an agent's, run it outside" >&2
+    exit 1 ;;
+esac
+exec "$app" "$@"

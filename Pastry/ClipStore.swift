@@ -114,8 +114,14 @@ final class ClipStore {
     /// A clip that is no longer there is not an error — it may have been
     /// trimmed away or already removed.
     func remove(_ clip: Clip) {
-        guard let index = firstIndex(of: clip) else { return }
-        clips.remove(at: index)
+        remove([clip.id])
+    }
+
+    /// Removes several at once, so that they are written, and announced, once.
+    func remove(_ ids: Set<Clip.ID>) {
+        let kept = clips.filter { !ids.contains($0.id) }
+        guard kept.count < clips.count else { return }
+        clips = kept
         onChange?()
     }
 

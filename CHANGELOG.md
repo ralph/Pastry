@@ -3,6 +3,19 @@
 Pastry's own history. Flycut's, up to 1.9.7, is in
 [that project's repository](https://github.com/TermiT/Flycut).
 
+## 1.2.0 — unreleased
+
+Your clippings in the terminal and in Shortcuts.
+
+- **A command line tool.** `pastry list`, `pastry search terminal curl` and
+  `pastry show 3` find and print what you copied, also while Pastry is not
+  running, and with `--json` for scripts and assistants such as Claude. It
+  never changes the history. Set it up under **Settings… › Command Line
+  Tool**. It is off until you turn it on there, because every program you run
+  can use it, and a history can hold passwords.
+- **Actions for the Shortcuts app**: find clippings by text, app or date and
+  hand them on, or delete them. Deleting asks first.
+
 ## 1.1.1 — 2026-12-30
 
 Faster with long clippings. Nothing looks or works differently.

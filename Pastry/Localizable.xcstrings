@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Delete ${clippings}": {
+      "comment": "Shortcuts: Delete Clippings as a sentence. The key has to be the English text. ${clippings} is the parameter.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete ${clippings}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${clippings} löschen"
+          }
+        }
+      }
+    },
     "bezel.clip.empty.label": {
       "comment": "Shown in the bezel in place of the clipping's text when the history is empty.",
       "extractionState": "manual",
@@ -381,6 +399,228 @@
           "stringUnit": {
             "state": "translated",
             "value": "Do you want to save the changes to this clipping?"
+          }
+        }
+      }
+    },
+    "intent.clipping.app": {
+      "comment": "Shortcuts: the application a clipping was copied from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        }
+      }
+    },
+    "intent.clipping.date": {
+      "comment": "Shortcuts: when a clipping was copied.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date Copied"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiert am"
+          }
+        }
+      }
+    },
+    "intent.clipping.name": {
+      "comment": "Shortcuts: what one entry of the history is called.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipping"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eintrag"
+          }
+        }
+      }
+    },
+    "intent.clipping.text": {
+      "comment": "Shortcuts: a clipping's text.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        }
+      }
+    },
+    "intent.delete.clippings.description": {
+      "comment": "Shortcuts: describes the parameter of Delete Clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clippings to delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einträge, die gelöscht werden sollen"
+          }
+        }
+      }
+    },
+    "intent.delete.clippings.title": {
+      "comment": "Shortcuts: parameter of Delete Clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clippings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge"
+          }
+        }
+      }
+    },
+    "intent.delete.confirm.button": {
+      "comment": "Shortcuts: button that confirms deleting.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen"
+          }
+        }
+      }
+    },
+    "intent.delete.confirm.question": {
+      "comment": "Shortcuts: asked before deleting. %lld is the number of clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld clipping? This can’t be undone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld clippings? This can’t be undone."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Eintrag löschen? Das lässt sich nicht rückgängig machen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Einträge löschen? Das lässt sich nicht rückgängig machen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "intent.delete.description": {
+      "comment": "Shortcuts: describes the action that deletes clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletes clippings from Pastry’s history. Asks first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht Einträge aus Pastrys Verlauf. Fragt vorher nach."
+          }
+        }
+      }
+    },
+    "intent.delete.title": {
+      "comment": "Shortcuts: name of the action that deletes clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Clippings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge löschen"
+          }
+        }
+      }
+    },
+    "intent.find.description": {
+      "comment": "Shortcuts: describes the action that finds clippings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finds clippings in Pastry’s history, by their text, the app they were copied from, or the date."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Findet Einträge in Pastrys Verlauf: nach Text, nach der App, aus der sie kopiert wurden, oder nach Datum."
           }
         }
       }

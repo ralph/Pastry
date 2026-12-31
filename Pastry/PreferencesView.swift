@@ -1,18 +1,69 @@
 import SwiftUI
 
+/// Which tab the Preferences window shows, for a menu item that leads to one.
+@MainActor
+@Observable
+final class PreferencesTabs {
+    enum Tab { case general, hotKeys, commandLine }
+
+    var selected = Tab.general {
+        didSet { if selected != oldValue { onSelect?() } }
+    }
+
+    /// For the window, which is as high as its tab.
+    @ObservationIgnored var onSelect: (() -> Void)?
+}
+
 /// The Preferences window's content.
 struct PreferencesView: View {
     @Bindable var preferences: Preferences
+    @Bindable var tabs: PreferencesTabs
+    let copy: (String) async -> Void
 
     var body: some View {
-        TabView {
-            GeneralSettingsView(preferences: preferences)
+        TabView(selection: $tabs.selected) {
+            content(of: .general)
                 .tabItem { Label(Strings.settingsTabGeneral.text, systemImage: "gearshape") }
-            HotKeysSettingsView(preferences: preferences)
+                .tag(PreferencesTabs.Tab.general)
+            content(of: .hotKeys)
                 .tabItem { Label(Strings.settingsTabHotKeys.text, systemImage: "keyboard") }
+                .tag(PreferencesTabs.Tab.hotKeys)
+            content(of: .commandLine)
+                .tabItem { Label { CommandLineToolView.title } icon: { Image(systemName: "terminal") } }
+                .tag(PreferencesTabs.Tab.commandLine)
         }
-        .padding(20)
-        .frame(width: 440)
+        .padding(Self.padding)
+        .frame(width: Self.width)
+    }
+
+    /// The tabs are in the title bar. If they do not fit beside the window's
+    /// buttons, macOS hides them all behind a chevron, and German has the
+    /// longest names.
+    private static let width: CGFloat = 580
+    private static let padding: CGFloat = 20
+
+    @ViewBuilder
+    private func content(of tab: PreferencesTabs.Tab) -> some View {
+        switch tab {
+        case .general: GeneralSettingsView(preferences: preferences)
+        case .hotKeys: HotKeysSettingsView(preferences: preferences)
+        case .commandLine: CommandLineToolView(preferences: preferences, copy: copy)
+        }
+    }
+
+    /// How much room a tab needs to show everything without scrolling. Never
+    /// less than the first: the others can get a warning later.
+    func size(for tab: PreferencesTabs.Tab) -> CGSize {
+        CGSize(width: Self.width, height: Set([.general, tab]).map(fittingHeight(of:)).max() ?? 0)
+    }
+
+    private func fittingHeight(of tab: PreferencesTabs.Tab) -> CGFloat {
+        NSHostingController(
+            rootView: content(of: tab)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Self.padding)
+                .frame(width: Self.width)
+        ).view.fittingSize.height
     }
 }
 

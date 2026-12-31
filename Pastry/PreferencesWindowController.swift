@@ -13,11 +13,15 @@ import SwiftUI
 final class PreferencesWindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private let preferences: Preferences
+    private let copy: (String) async -> Void
+    let tabs = PreferencesTabs()
 
     private static let frameName = NSWindow.FrameAutosaveName("PastrySettings")
 
-    init(preferences: Preferences) {
+    /// - Parameter copy: puts a text on the clipboard.
+    init(preferences: Preferences, copy: @escaping (String) async -> Void) {
         self.preferences = preferences
+        self.copy = copy
         super.init()
     }
 
@@ -32,7 +36,9 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         preferences.refreshLoginItemState()
     }
 
-    func show() {
+    /// - Parameter tab: the one to show, or nil for the one shown last.
+    func show(_ tab: PreferencesTabs.Tab? = nil) {
+        if let tab { tabs.selected = tab }
         let window = self.window ?? makeWindow()
         self.window = window
 
@@ -60,10 +66,21 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         )
         window.title = Strings.settingsWindowTitle.text
         window.delegate = self
-        window.contentViewController = NSHostingController(
-            rootView: PreferencesView(preferences: preferences)
-        )
-        window.setContentSize(window.contentViewController?.view.fittingSize ?? .zero)
+        let content = NSHostingController(rootView: view)
+        // The window's size is set here. Left to SwiftUI, it follows the tab
+        // as well, but the constraints can go round in circles until AppKit
+        // throws.
+        content.sizingOptions = []
+        window.contentViewController = content
+        let size = view.size(for: tabs.selected)
+        fit(window, to: size)
+        tabs.onSelect = { [weak self, weak window] in
+            // Not in the middle of SwiftUI's own update.
+            Task { @MainActor in
+                guard let self, let window else { return }
+                self.fit(window, to: self.view.size(for: self.tabs.selected))
+            }
+        }
         // Where the user put it last, falling back to the middle of the
         // screen. Centring on every reopen would move a window the user had
         // deliberately placed, because a closed window is not a visible one.
@@ -71,7 +88,6 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // force: true because this window is not resizable, and without it
         // AppKit declines to apply a saved frame to a window that cannot be
         // resized — so the position would never come back.
-        let fitting = window.contentLayoutRect.size
         if !window.setFrameUsingName(Self.frameName, force: true) {
             window.center()
         }
@@ -81,11 +97,31 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // the old height with the new row cut off — seen exactly that way
         // when "Paste immediately" went in. So the position is restored and
         // the size is not.
-        window.setContentSize(fitting)
+        fit(window, to: size)
         window.setFrameAutosaveName(Self.frameName)
         // Closing must not destroy it: it is reopened from the menu and from
         // ⌘,, and show() hands back the same window each time.
         window.isReleasedWhenClosed = false
         return window
+    }
+
+    private var view: PreferencesView {
+        PreferencesView(preferences: preferences, tabs: tabs, copy: copy)
+    }
+
+    /// Makes room for a tab, keeping the title bar where it is, unless the
+    /// window would then reach below the screen.
+    private func fit(_ window: NSWindow, to size: CGSize) {
+        var frame = window.frame
+        // The layout rect, because the tabs in the title bar take their part
+        // of the content.
+        let current = window.contentLayoutRect.size
+        frame.size.width += size.width - current.width
+        frame.size.height += size.height - current.height
+        frame.origin.y = window.frame.maxY - frame.height
+        if let visible = window.screen?.visibleFrame, frame.minY < visible.minY {
+            frame.origin.y = min(visible.minY, visible.maxY - frame.height)
+        }
+        window.setFrame(frame, display: true)
     }
 }

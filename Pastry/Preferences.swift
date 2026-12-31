@@ -21,6 +21,7 @@ final class Preferences {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let loginItem: LoginItem
+    @ObservationIgnored private let commandLineAccess: CommandLineAccess
 
     /// Called when a stored value actually changed, so the app can apply it.
     ///
@@ -38,6 +39,7 @@ final class Preferences {
     private var storedLaunchAtLogin: Bool
     private var storedHotKey: HotKeyCombination
     private var storedPastesImmediately: Bool
+    private var storedAllowsCommandLine: Bool
 
     var rememberCount: Int {
         get { storedRememberCount }
@@ -67,6 +69,21 @@ final class Preferences {
             guard newValue != storedPastesImmediately else { return }
             storedPastesImmediately = newValue
             defaults.set(newValue, forKey: Key.pastesImmediately)
+        }
+    }
+
+    /// Whether the `pastry` command may read the history.
+    ///
+    /// Off until the user turns it on: a history can hold passwords, and the
+    /// command is open to every program the user runs. Announces nothing,
+    /// because the command is a process of its own and looks for itself.
+    var allowsCommandLine: Bool {
+        get { storedAllowsCommandLine }
+        set {
+            guard newValue != storedAllowsCommandLine else { return }
+            commandLineAccess.setAllowed(newValue)
+            // Read back, as with the login item: it can fail.
+            storedAllowsCommandLine = commandLineAccess.isAllowed
         }
     }
 
@@ -124,9 +141,13 @@ final class Preferences {
     /// go back to, and Pastry simply has no hotkey.
     @ObservationIgnored private var previousHotKey: HotKeyCombination?
 
-    init(defaults: UserDefaults = .standard, loginItem: LoginItem) {
+    init(
+        defaults: UserDefaults = .standard, loginItem: LoginItem,
+        commandLineAccess: CommandLineAccess = CommandLineAccess()
+    ) {
         self.defaults = defaults
         self.loginItem = loginItem
+        self.commandLineAccess = commandLineAccess
         defaults.register(defaults: [
             Key.rememberCount: Self.defaultRememberCount,
             Key.displayCount: Self.defaultDisplayCount,
@@ -144,6 +165,7 @@ final class Preferences {
         loginItemNeedsApproval = loginItem.needsApproval
         storedHotKey = HotKeyCombination(defaults: defaults) ?? .commandShiftV
         storedPastesImmediately = defaults.bool(forKey: Key.pastesImmediately)
+        storedAllowsCommandLine = commandLineAccess.isAllowed
     }
 
     /// Records that Carbon refused the combination, and puts back the one
