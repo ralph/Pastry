@@ -38,13 +38,16 @@ struct CommandLineToolView: View {
                     copy(CommandLineTool.quoted(scriptPath))
                 }
             } footer: {
-                Text(Texts.uninstall)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let message {
-                Section { label(for: message) }
+                // In place of the footer, because the window is only as high
+                // as the tab was without a message.
+                Group {
+                    if let message {
+                        label(for: message)
+                    } else {
+                        Text(Texts.uninstall).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)

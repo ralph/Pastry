@@ -70,6 +70,10 @@ which opens that tab. The template's separate window is left out: Pastry's
 Settings are a window of its own already, and there would be two for the same
 thing.
 
+Three tabs need a wider window: they are in its title bar, and macOS hides
+all of them if they do not fit. The window is as high as the tab, and never
+lower than the first one.
+
 ## 5. Shortcuts
 
 - **Find Clippings**, which the system makes from the entity `ClippingEntity`

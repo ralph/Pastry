@@ -93,6 +93,22 @@ struct PreferencesWindowControllerTests {
         controller.window?.close()
     }
 
+    @Test("is high enough for the tab, and keeps its title bar in place")
+    func fitsTheTab() async throws {
+        let controller = makeController()
+        controller.show()
+        let window = try #require(controller.window)
+        let before = window.frame
+        controller.show(.commandLine)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(window.frame.height > before.height)
+        #expect(window.frame.maxY == before.maxY)
+        controller.show(.hotKeys)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(window.frame == before)
+        window.close()
+    }
+
     /// An empty window would mean the hosting controller never took.
     @Test("fills the window with its content")
     func hasContent() {

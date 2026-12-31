@@ -63,10 +63,21 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         )
         window.title = Strings.settingsWindowTitle.text
         window.delegate = self
-        window.contentViewController = NSHostingController(
-            rootView: PreferencesView(preferences: preferences, tabs: tabs)
-        )
-        window.setContentSize(window.contentViewController?.view.fittingSize ?? .zero)
+        let view = PreferencesView(preferences: preferences, tabs: tabs)
+        let content = NSHostingController(rootView: view)
+        // The window's size is set here. Left to SwiftUI, it follows the tab
+        // as well, but the constraints can go round in circles until AppKit
+        // throws.
+        content.sizingOptions = []
+        window.contentViewController = content
+        fit(window, to: view.size(for: tabs.selected))
+        tabs.onSelect = { [weak self, weak window] in
+            // Not in the middle of SwiftUI's own update.
+            Task { @MainActor in
+                guard let self, let window else { return }
+                self.fit(window, to: view.size(for: self.tabs.selected))
+            }
+        }
         // Where the user put it last, falling back to the middle of the
         // screen. Centring on every reopen would move a window the user had
         // deliberately placed, because a closed window is not a visible one.
@@ -74,7 +85,6 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // force: true because this window is not resizable, and without it
         // AppKit declines to apply a saved frame to a window that cannot be
         // resized — so the position would never come back.
-        let fitting = window.contentLayoutRect.size
         if !window.setFrameUsingName(Self.frameName, force: true) {
             window.center()
         }
@@ -84,11 +94,23 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
         // the old height with the new row cut off — seen exactly that way
         // when "Paste immediately" went in. So the position is restored and
         // the size is not.
-        window.setContentSize(fitting)
+        fit(window, to: view.size(for: tabs.selected))
         window.setFrameAutosaveName(Self.frameName)
         // Closing must not destroy it: it is reopened from the menu and from
         // ⌘,, and show() hands back the same window each time.
         window.isReleasedWhenClosed = false
         return window
+    }
+
+    /// Makes room for a tab, keeping the title bar where it is.
+    private func fit(_ window: NSWindow, to size: CGSize) {
+        var frame = window.frame
+        // The layout rect, because the tabs in the title bar take their part
+        // of the content.
+        let current = window.contentLayoutRect.size
+        frame.size.width += size.width - current.width
+        frame.size.height += size.height - current.height
+        frame.origin.y = window.frame.maxY - frame.height
+        window.setFrame(frame, display: true)
     }
 }
