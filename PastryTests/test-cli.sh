@@ -15,7 +15,13 @@ case $entitlements in *testmanagerd*) echo "This build is from unit tests. Use o
 failures=0
 work=$(mktemp -d "$HOME/pastry tést.XXXXXX") || exit 1
 history="$HOME/Library/Containers/$id/Data/Library/Application Support/Pastry"
-cleanup() { rm -rf "$work"; rm -f "$history/history.sqlite"; defaults delete "$id" allowsCommandLine >/dev/null 2>&1; }
+settings="$HOME/Library/Containers/$id/Data/Library/Preferences/$id"
+cleanup() {
+    cd / && rm -rf "$work"
+    rm -f "$history/history.sqlite"
+    defaults delete "$settings" allowsCommandLine >/dev/null 2>&1
+    defaults delete "$id" >/dev/null 2>&1
+}
 trap cleanup EXIT
 cd "$work" || exit 1
 
@@ -46,6 +52,8 @@ check "off until it is allowed" "1 1" "$(pastry list 2>e >o; echo $?) $(grep -c 
 check "an argument doesn't turn it on" 1 "$(pastry search -- -allowsCommandLine YES >o 2>/dev/null; echo $?)"
 check "nothing printed while it is off" "" "$(cat o)"
 defaults write "$id" allowsCommandLine -bool YES
+check "nor do settings outside the container" 1 "$(pastry list >/dev/null 2>&1; echo $?)"
+defaults write "$settings" allowsCommandLine -bool YES
 check "list" 2 "$(pastry list | wc -l | tr -d ' ')"
 check "search" "2" "$(pastry search curl safari | cut -d' ' -f1)"
 check "show is unchanged" "$(printf 'Größe\nzwei' | shasum)" "$(pastry show 1 | shasum)"
